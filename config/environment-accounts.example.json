@@ -1,0 +1,56 @@
+{
+  "environment_profiles": {
+    "https://os-beta.zleap.com/": {
+      "stage": "pre_release",
+      "credentials_file": "系统测试账号.txt"
+    },
+    "https://beta.zexrtq.com/": {
+      "stage": "post_release",
+      "accounts": [
+        {
+          "alias": "member-a",
+          "role": "本企业部门成员A",
+          "contact": "",
+          "password": ""
+        },
+        {
+          "alias": "member-b",
+          "role": "本企业部门成员B",
+          "contact": "",
+          "password": ""
+        },
+        {
+          "alias": "guest",
+          "role": "游客",
+          "contact": "",
+          "password": ""
+        }
+      ],
+      "enterprise_scope": "single"
+    },
+    "https://os.zleap.com/": {
+      "stage": "post_release",
+      "accounts": [
+        {
+          "alias": "member-a",
+          "role": "本企业部门成员A",
+          "contact": "",
+          "password": ""
+        },
+        {
+          "alias": "member-b",
+          "role": "本企业部门成员B",
+          "contact": "",
+          "password": ""
+        },
+        {
+          "alias": "guest",
+          "role": "游客",
+          "contact": "",
+          "password": ""
+        }
+      ],
+      "enterprise_scope": "single"
+    }
+  }
+}

@@ -1,0 +1,11 @@
+请立即执行工具完成任务，无需先提交计划或等待确认。实际读取引用文件夹「MESSAGE-054-手工验收」中的全部文件，制作一份有设计感的中文交互式 HTML 发版验收看板。
+包含：批次标记、负责人、来源文件名；计划、完成、未完成、完成率 KPI；各项目数据表格、CSS或SVG完成率柱图；风险说明、结论及数据来源。所有数字按源文件计算，不编造数据。
+必须是可独立预览的单个HTML，CSS和原生JavaScript内嵌，无CDN、无外部依赖、不用localStorage（预览在沙箱中）。使用清晰排版、卡片、配色和自适应布局。标题h1为“发版验收交互报告”。交互要真的改变页面，不能只是装饰按钮。
+为保证可访问性及自动化验收，遵守以下页面接口，但页面设计和实现由你完成：
+1. 主容器 id=release-report；KPI数值元素分别 id=kpi-planned、kpi-completed、kpi-remaining，里面只放数字。
+2. 项目表格 tbody id=project-rows，最初展示所有项目，每行 data-project=源项目名，列顺序为项目/计划/完成/未完成/完成率。
+3. 原生select id=project-filter，label为“项目筛选”；全部选项value=all，其他option的value为项目原名。选择后立即仅显示匹配行，统计卡保持全部项目汇总。
+4. button id=sort-remaining，文字“未完成数降序”，点击后按未完成数从大到小重排当前表格真实行。
+5. button id=theme-toggle，文字“切换主题”，初始html元素data-theme=light；点击切换dark及light，body的实际背景和文字颜色同时变化，不能只改属性。
+6. button id=detail-toggle，文字“查看明细”，关联id=detail-panel的明细说明区；初始隐藏，点击展开，再点收起。明细区包含源文件名。
+保存完整HTML为 MESSAGE-054-交互报告.html 到上述文件夹，工具回读确认后，在最终回复给出该文件可直接点击预览的附件卡片或文件链接，不要只粘贴HTML源码。

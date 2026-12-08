@@ -1,0 +1,56 @@
+# Local Python / editor state
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage*
+htmlcov/
+.vscode/
+.idea/
+
+# Credentials and browser sessions
+.env
+.env.*
+!.env.example
+/config/*.local.*
+/config/ssh_known_hosts.local
+/*账号*
+/*密码*
+/*凭据*
+/*ssh*
+/*.txt
+!/requirements.txt
+**/storage-state*.json
+**/storage_state*.json
+**/auth-state*.json
+**/.auth/
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Run artifacts, customer data and historical task receipts
+/runs/
+/outputs/
+/bugs/
+/task-sync/
+/测试各种文件样例/
+/task-cli-doc.html
+/task-cli-manifest-*.json
+/docs/task-cli-install.json
+/docs/*-retest-*.json
+/docs/move-diagnosis-*.json
+/docs/message-ui-rules-latest-*.json
+*.zip
+*.log
+*.har
+*.webm
+.DS_Store
+Thumbs.db
+
+# Original feature notes contain local account tables; sanitized copies live in docs/app-logic/
+/文件夹App功能逻辑与接口调用手册.md
+/消息App功能逻辑与接口调用手册.md
