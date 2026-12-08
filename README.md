@@ -78,6 +78,18 @@ cd C:\python\pytest-auto-sys
 
 单项可附加 --case-id MESSAGE-054；每次使用新的运行目录。覆盖边界见 docs/message-automation-coverage.md，实际结果见 docs/message-latest-acceptance.md。
 
+## 系统设置 APP
+
+8 条用例覆盖导航与角色可见性、系统配置四开关读写与成员 40300、通知应用开关、免打扰跨会话同步、快捷键改绑与恢复默认、默认应用改绑与还原、存储用量页与接口一致、纯色壁纸切换与还原。用例自带数据还原，失败截图自动脱敏。覆盖边界见 [系统设置自动化覆盖](docs/settings-automation-coverage.md)。
+
+```powershell
+cd C:\python\pytest-auto-sys
+.\.venv\Scripts\python.exe run_tests.py --module settings --stage pre_release --target-url https://os-beta.zleap.com/
+.\.venv\Scripts\python.exe run_tests.py --module settings --case-id SETTINGS-002
+```
+
+需要系统管理员权限的用例（SETTINGS-001/002）使用账号文件中的超级管理员；壁纸、快捷键、默认应用、存储用量、通知使用普通成员或游客账号。
+
 ## Bug 提交
 
 新 bug 的任务进度默认「开发中」；消息 App bug 默认负责人为邓祥柏。创建、查重、附件及回读核验步骤见 [Bug 提交执行流程](docs/task-cli-usage.md)。

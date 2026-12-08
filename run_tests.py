@@ -40,7 +40,7 @@ def run_pytest(command, env, directory):
 
 def main():
     p = argparse.ArgumentParser()
-    p.add_argument("--module", choices=["auth", "folder", "message"], default="auth")
+    p.add_argument("--module", choices=["auth", "folder", "message", "settings"], default="auth")
     p.add_argument("--stage", choices=["pre_release", "post_release"], default="pre_release")
     p.add_argument("--target-url")
     p.add_argument("--headless", action="store_true", help="Default execution mode")
