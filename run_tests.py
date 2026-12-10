@@ -40,16 +40,20 @@ def run_pytest(command, env, directory):
 
 def main():
     p = argparse.ArgumentParser()
-    p.add_argument("--module", choices=["auth", "folder", "message", "settings"], default="auth")
+    p.add_argument("--module", choices=["auth", "folder", "message", "settings", "feedback"], default="auth")
     p.add_argument("--stage", choices=["pre_release", "post_release"], default="pre_release")
     p.add_argument("--target-url")
     p.add_argument("--headless", action="store_true", help="Default execution mode")
+    p.add_argument("--browser-channel", choices=["chromium", "chrome", "msedge"],
+                   help="Optional Playwright Chromium channel (Chrome/Edge must already be installed)")
     p.add_argument("--headed", action="store_true", help="Show browser when Windows supports it")
     p.add_argument("--case-id", action="append", default=[])
     p.add_argument("--run-name")
     p.add_argument("--collect-only", action="store_true", help="List selected tests without logging in or creating data")
     p.add_argument("--check-config", action="store_true", help="Check URL/account mapping offline without launching a browser")
     a = p.parse_args()
+    if a.module == "feedback" and a.stage != "pre_release":
+        p.error("用户反馈模块只支持发版前测试环境")
     if a.stage == "post_release" and not a.target_url:
         p.error("正式环境每轮必须通过 --target-url 明确选择，不能复用上次选择")
     options = {"target_url": a.target_url or "https://os-beta.zleap.com/", "stage": a.stage,
@@ -82,10 +86,11 @@ def main():
                "--html", str(directory / "report.html"), "--self-contained-html", "-v"]
     if a.collect_only:command.append("--collect-only")
     if a.headed:command.append("--headed")
+    if a.browser_channel:command += ["--browser-channel", a.browser_channel]
     if a.stage == "post_release":command.append("--production-selected")
     for case in a.case_id:command += ["--case-id", case]
     env = {**os.environ, "PYTHONUTF8": "1", "PYTHONUNBUFFERED": "1"}
-    if not a.collect_only and not ensure_browser(directory, env, headed=a.headed):
+    if not a.collect_only and not ensure_browser(directory, env, headed=a.headed, channel=a.browser_channel):
         print("RELEASE_GATE: blocked (browser environment unavailable)")
         return 3
     rc = run_pytest(command, env, directory)

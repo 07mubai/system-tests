@@ -6,6 +6,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from urllib.parse import urlsplit
 
+from support.feedback_scope import ROLE_LABELS
+
 ROOT = Path(__file__).resolve().parents[1]
 
 @dataclass(repr=False)
@@ -99,7 +101,8 @@ class Settings:
         self.options.pop("environment_profiles", None)
         # Legacy global identities belong only to the original test environment.
         # A selected profile owns all identity settings, including privileged cleanup.
-        identity_keys = ("accounts", "folder_account_aliases", "permission_cleanup_account", "credentials_file")
+        identity_keys = ("accounts", "folder_account_aliases", "permission_cleanup_account", "credentials_file",
+                         "feedback_account_aliases")
         if self.profile_selected or self.base_url != test_url:
             for key in identity_keys:
                 self.options.pop(key, None)
@@ -119,6 +122,14 @@ class Settings:
         for alias in self.options.get("folder_account_aliases", []):
             if alias not in aliases:
                 raise ValueError("folder_account_aliases refers to an unconfigured account")
+        feedback_aliases = self.options.get("feedback_account_aliases", {})
+        if not isinstance(feedback_aliases, dict) or any(
+            role not in ROLE_LABELS or not isinstance(alias, str) or alias not in aliases
+            for role, alias in feedback_aliases.items()
+        ):
+            raise ValueError("feedback_account_aliases must map supported roles to configured account aliases")
+        if len(feedback_aliases) != len(set(feedback_aliases.values())):
+            raise ValueError("feedback_account_aliases must refer to distinct accounts")
         for a in self.accounts:
             self.redactor.add(a.contact, a.password, a.phone)
 

@@ -14,6 +14,7 @@ from support.scope import ACTIVE_CASES, EXCLUDED_CASES
 from support.folder_scope import ACTIVE_CASES as ACTIVE_FOLDER_CASES
 from support.message_scope import ACTIVE_CASES as ACTIVE_MESSAGE_CASES
 from support.settings_scope import ACTIVE_CASES as ACTIVE_SETTINGS_CASES
+from support.feedback_scope import ACTIVE_CASES as ACTIVE_FEEDBACK_CASES
 
 STATE = {"results": [], "runtime": None, "settings": None, "run_dir": None, "collected": []}
 
@@ -23,7 +24,7 @@ def pytest_addoption(parser):
     g.addoption("--stage", choices=["pre_release", "post_release"], default="pre_release")
     g.addoption("--production-selected", action="store_true", default=False, dest="production_selected")
     g.addoption("--run-dir", default=None)
-    g.addoption("--module", choices=["auth", "folder", "message", "settings"], default="auth")
+    g.addoption("--module", choices=["auth", "folder", "message", "settings", "feedback"], default="auth")
     g.addoption("--case-id", action="append", default=[], help="Execute requirement ID; may repeat")
 
 def pytest_configure(config):
@@ -36,6 +37,8 @@ def pytest_configure(config):
         settings = Settings(config)
     except (ValueError, OSError) as error:
         raise pytest.UsageError(str(error)) from None
+    if config.getoption("module") == "feedback" and settings.stage != "pre_release":
+        raise pytest.UsageError("用户反馈模块只支持发版前测试环境")
     STATE["settings"] = settings
     path = config.getoption("run_dir") or ROOT / "runs" / datetime.now().strftime(config.getoption("module").upper()+"-%Y%m%d-%H%M%S")
     STATE["run_dir"] = Path(path)
@@ -49,7 +52,8 @@ def pytest_configure(config):
 def pytest_collection_modifyitems(config, items):
     selected = set(config.getoption("case_id"))
     active = {"auth": ACTIVE_CASES, "folder": ACTIVE_FOLDER_CASES,
-              "message": ACTIVE_MESSAGE_CASES, "settings": ACTIVE_SETTINGS_CASES}[config.getoption("module")]
+              "message": ACTIVE_MESSAGE_CASES, "settings": ACTIVE_SETTINGS_CASES,
+              "feedback": ACTIVE_FEEDBACK_CASES}[config.getoption("module")]
     unknown = selected - set(active)
     if unknown:
         raise pytest.UsageError("Unknown or excluded case IDs: " + ", ".join(sorted(unknown)))
@@ -93,6 +97,9 @@ def pytest_collection_modifyitems(config, items):
     elif config.getoption("module") == "settings":
         from support.settings_report import write_plan
         write_plan(STATE)
+    elif config.getoption("module") == "feedback":
+        from support.feedback_report import write_plan
+        write_plan(STATE)
 
 @pytest.fixture(scope="session")
 def settings():
@@ -108,15 +115,14 @@ def browser_context_args(browser_context_args):
             "viewport": {"width": 1440, "height": 960}, "service_workers": "block"}
 
 @pytest.fixture(scope="session")
-def runtime(playwright, settings):
+def runtime(playwright, settings, pytestconfig):
     req = playwright.request.new_context(ignore_https_errors=False)
     rt = Runtime(settings, req)
     STATE["runtime"] = rt
     yield rt
-    # Per-case cleanup is primary; this only covers a setup failure before fixture yield.
+    # Revoke any sessions deferred by application fixtures or created during failed setup.
     verified = sum(1 for row in rt.cleanup if row.get("resource") == "test_session")
-    if verified < len(rt.sessions):
-        rt.cleanup_since(verified)
+    problems = rt.cleanup_since(verified) if verified < len(rt.sessions) else []
     if not rt.api.unavailable_reason:
         try:
             req.dispose()
@@ -124,6 +130,8 @@ def runtime(playwright, settings):
             if not is_closed_error(error):
                 raise
             rt.event("request_context_already_closed")
+    if pytestconfig.getoption("module") == "feedback":
+        assert not problems, "Feedback test session cleanup failed; see cleanup.json"
 
 @pytest.fixture
 def account(settings, runtime):
@@ -158,8 +166,8 @@ def case_lifecycle(request, runtime):
     offset = len(runtime.sessions)
     runtime.event("case_started")
     yield
-    # Settings reuses session logins across cases; they are revoked at session teardown.
-    problems = [] if request.config.getoption("module") in ("folder", "message", "settings") else runtime.cleanup_since(offset)
+    # App modules can reuse isolated logins across cases.
+    problems = [] if request.config.getoption("module") in ("folder", "message", "settings", "feedback") else runtime.cleanup_since(offset)
     runtime.event("case_cleanup", created_business_objects=getattr(runtime, "business_created", 0), audit_retained=True,
                   sessions=len(runtime.sessions)-offset, issues=len(problems))
     assert not problems, "Test session cleanup failed; see cleanup.json"
@@ -245,6 +253,10 @@ def pytest_sessionfinish(session, exitstatus):
         return
     if session.config.getoption("module") == "settings":
         from support.settings_report import write_report
+        write_report(session, exitstatus, STATE)
+        return
+    if session.config.getoption("module") == "feedback":
+        from support.feedback_report import write_report
         write_report(session, exitstatus, STATE)
         return
     directory = STATE["run_dir"]
