@@ -86,9 +86,33 @@ class MessagePage:
         self.data.note('ui_conversation_opened',conversation_id=str(conv['id']))
         return self
     def send(self,conv,text):
-        with self.page.expect_response(lambda r:'/conversations/'+str(conv['id'])+'/messages' in r.url and r.request.method=='POST',timeout=30000) as pending:
+        # A previous submission's response can arrive after its message is already
+        # readable, so capturing the first POST response may return that older
+        # message ID. Match the response carrying this submission's text instead.
+        path='/conversations/'+str(conv['id'])+'/messages'
+        seen=[]
+        def listen(response):
+            if path in response.url and response.request.method=='POST':
+                seen.append(response)
+        self.page.on('response',listen)
+        try:
             self.editor.fill(text);self.editor.press('Enter')
-        data=require_success(result(pending.value),'UI send message')
+            deadline=time.monotonic()+30;data=None
+            while time.monotonic()<deadline:
+                for response in reversed(seen):
+                    try:payload=response.json().get('data') or {}
+                    except Exception:continue
+                    if isinstance(payload,dict) and payload.get('content')==text and payload.get('message_id'):
+                        data=payload;break
+                if data:break
+                self.page.wait_for_timeout(200)
+        finally:
+            self.page.remove_listener('response',listen)
+        if data is None:
+            # Surface the actual contract error (for example HTTP 502) when one was observed.
+            assert seen, f'[BUSINESS] UI send for {path} produced no response within 30s'
+            require_success(result(seen[-1]),'UI send message')
+            raise AssertionError('[BUSINESS] UI send response does not match the submitted text')
         self.data.note('message_sent',conversation_id=str(conv['id']),response=data)
         # Markdown can split a multiline message into paragraphs and list nodes.
         # Verify a visible opening line; persistence below still checks the full text.
