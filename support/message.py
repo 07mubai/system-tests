@@ -77,10 +77,24 @@ class MessagePage:
         entry=nav.get_by_role('tab',name=label,exact=True)
         expect(entry).to_be_visible(timeout=30000)
         entry.click(timeout=30000)
+    def search(self,text):
+        # The result list re-renders while the query resolves, so a single fill()
+        # can time out on an unstable box after committing only part of the text.
+        # Re-issue the fill and verify the committed value instead of assuming
+        # failure the moment Playwright gives up waiting.
+        box=self.win.get_by_role('textbox',name='搜索会话',exact=True)
+        for _ in range(3):
+            try:
+                box.fill(text,timeout=8000)
+            except PlaywrightTimeoutError:
+                pass
+            if box.input_value(timeout=5000)==text:
+                return box
+        assert box.input_value()==text,f'[BUSINESS] 搜索会话框未写入「{text}」，实际「{box.input_value()}」'
+        return box
     def open(self,conv):
         self.navigate('消息')
-        search=self.win.get_by_role('textbox',name='搜索会话',exact=True)
-        search.fill(conv['name'])
+        self.search(conv['name'])
         self.win.locator(f'[data-conv-id="{conv["id"]}"]').click()
         expect(self.editor).to_be_visible(timeout=15000)
         self.data.note('ui_conversation_opened',conversation_id=str(conv['id']))
