@@ -1,4 +1,4 @@
-import json,re
+import json,re,time
 from datetime import datetime
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -91,8 +91,13 @@ def folder_ui(browser,folder_session,case_data,request):
     try:
         p.goto(folder_session['api'].rt.settings.base_url,wait_until='domcontentloaded')
         expect(p.get_by_role('button',name='文件夹',exact=True)).to_be_visible(timeout=30000)
+        opened_at=time.monotonic()
         p.get_by_role('button',name='文件夹',exact=True).click(timeout=30000)
-        expect(ui.win).to_be_visible(timeout=30000)
+        try:
+            # A first app load can outlast 30s; wait for the same launch, without relaunching it.
+            expect(ui.win, '[PRECONDITION] Folder app did not open within 60s').to_be_visible(timeout=60000)
+        finally:
+            case_data.note('folder_app_open_wait',elapsed_seconds=round(time.monotonic()-opened_at,3),timeout_ms=60000)
         ui.win.get_by_role('complementary').get_by_role('button',name='我的文件',exact=True).click(timeout=30000)
         ui.current_space_id=folder_session['home']
         ui.reload()

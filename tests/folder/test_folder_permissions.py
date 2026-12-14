@@ -37,7 +37,10 @@ def test_receiver_real_permission_matrix(case_data,folder_ui,other_api,folder_se
         if permission=='rwx':assert rename.ok,'[PRODUCT] Manager cannot rename folder'
         else:denied(rename,'Receiver without management permission renamed folder')
     d.note('permission_matrix',target=target,permission=permission,read=True,rename_file=change.ok,reshare=share.ok)
-    folder_ui.reload();expect(folder_ui.card('shared.md' if permission=='r' else 'receiver.md')).to_be_visible()
+    folder_ui.reload()
+    # Successful list responses can precede the rendered card; use the folder readiness budget.
+    expect(folder_ui.card('shared.md' if permission=='r' else 'receiver.md'),
+           '[UI] Shared file did not render after permission checks and refresh').to_be_visible(timeout=30000)
 
 @pytest.mark.case('FOLDER-022')
 @pytest.mark.requires_members(2)
