@@ -58,7 +58,9 @@ class MessagePage:
     def launch(self):
         entry=self.page.get_by_role('button',name='消息',exact=True)
         expect(entry).to_be_visible(timeout=30000)
-        entry.click(timeout=30000)
+        # Dock clicks toggle an already visible window into the minimized state.
+        if not self.win.is_visible():
+            entry.click(timeout=30000)
         expect(self.win).to_be_visible(timeout=30000)
         return self
     def capture_startup(self,label):
@@ -157,7 +159,12 @@ class MessagePage:
     def confirm(self,label='确 定'):
         self.page.get_by_role('dialog').last.get_by_role('button',name=re.compile(r'^确\s*定$')).click()
     def reload(self,conv):
-        self.page.reload(wait_until='domcontentloaded');self.launch();self.open(conv)
+        self.page.reload(wait_until='domcontentloaded')
+        # This app was open before reload. Wait for desktop window restoration
+        # before deciding whether its Dock entry needs a click.
+        expect(self.win).to_be_attached(timeout=30000)
+        self.launch()
+        self.open(conv)
     def open_reference_menu(self):
         # The release renamed the composer entry; match observed accessible labels.
         entry=self.win.get_by_role('button',name='文件、任务',exact=True).or_(
@@ -167,9 +174,9 @@ class MessagePage:
 
     def reference(self,name):
         self.open_reference_menu()
-        folder_tab=self.page.get_by_role('tab',name='文件和文件夹',exact=True).or_(
-            self.page.get_by_role('tab',name='引用',exact=True))
+        folder_tab=self.page.get_by_role('tab',name=re.compile(r'^(文件|文件和文件夹|引用)$'))
         tip=self.page.get_by_role('tooltip').filter(has=folder_tab)
+        tip.get_by_role('tab',name=re.compile(r'^(文件|文件和文件夹|引用)$')).click()
         search=tip.get_by_role('textbox',name='搜索文件夹、文件…',exact=True).or_(
             tip.get_by_role('textbox',name='搜索空间、文件…',exact=True))
         search.fill(name)
@@ -179,7 +186,7 @@ class MessagePage:
         # Actual reference rows expose name / 引用 / 进入 sibling buttons.
         while not row.get_by_role('button',name='引用',exact=True).count():row=row.locator('..')
         row.get_by_role('button',name='引用',exact=True).click()
-        tip.get_by_role('button',name=re.compile('插\\s*入')).click()
+        tip.get_by_role('button',name=re.compile(r'^(导|插)\s*入$')).click()
         # Focus the composer after insertion to dismiss the floating picker.
         self.editor.click()
         expect(self.main.get_by_role('button',name='移除引用',exact=True)).to_be_visible()
