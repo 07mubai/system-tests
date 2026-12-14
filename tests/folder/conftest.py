@@ -67,6 +67,11 @@ def folder_ui(browser,folder_session,case_data,request):
     context=browser.new_context(storage_state=folder_session['state'],locale='zh-CN',viewport={'width':1440,'height':960},service_workers='block')
     p=context.new_page();p.set_default_timeout(12000);p.set_default_navigation_timeout(30000)
     ui_events=[];pending={}
+    def disconnected(*_):
+        ui_events.append({'kind':'browser_disconnected'})
+    browser.on('disconnected',disconnected)
+    p.on('crash',lambda *_: ui_events.append({'kind':'page_crashed'}))
+    p.on('close',lambda *_: ui_events.append({'kind':'page_closed'}))
     def request_label(req):
         parsed=urlsplit(req.url)
         return {'method':req.method,'url':parsed.scheme+'://'+parsed.netloc+parsed.path,'resource_type':req.resource_type}
@@ -88,7 +93,7 @@ def folder_ui(browser,folder_session,case_data,request):
         expect(p.get_by_role('button',name='文件夹',exact=True)).to_be_visible(timeout=30000)
         p.get_by_role('button',name='文件夹',exact=True).click(timeout=30000)
         expect(ui.win).to_be_visible(timeout=30000)
-        ui.win.get_by_role('navigation',name='我的空间',exact=True).get_by_role('button',name='我的文件',exact=True).click(timeout=30000)
+        ui.win.get_by_role('complementary').get_by_role('button',name='我的文件',exact=True).click(timeout=30000)
         ui.current_space_id=folder_session['home']
         ui.reload()
         search=ui.win.get_by_role('textbox',name='搜索空间内容',exact=True)
@@ -99,27 +104,36 @@ def folder_ui(browser,folder_session,case_data,request):
         search.fill('')
         yield ui
     finally:
-        failed=any(getattr(request.node,'rep_'+phase,None) and getattr(request.node,'rep_'+phase).failed for phase in ('setup','call','teardown'))
-        if failed or not getattr(request.node,'rep_call',None):
-            (case_data.artifact_dir/'browser-diagnostics.json').write_text(
-                case_data.api.rt.settings.redactor.clean(json.dumps({'events':ui_events,'pending_requests':list(pending.values())},ensure_ascii=False,indent=2)),encoding='utf-8')
-            # A failed snapshot must not prevent independent screenshots and remaining evidence.
-            captures={
-                'startup-desktop.txt': lambda: (case_data.artifact_dir/'startup-desktop.txt').write_text(
-                    case_data.api.rt.settings.redactor.clean(p.locator('body').aria_snapshot(timeout=10000)),encoding='utf-8'),
-                'failure.png': lambda: ui.screenshot(case_data.artifact_dir/'failure.png'),
-                'ui.txt': lambda: (case_data.artifact_dir/'ui.txt').write_text(
-                    case_data.api.rt.settings.redactor.clean('\n'.join(x.aria_snapshot(timeout=10000) for x in p.locator('.ds-window').all())
-                    +'\nDIALOGS\n'+'\n'.join(x.aria_snapshot(timeout=10000) for x in p.get_by_role('dialog').all())),encoding='utf-8'),
-            }
-            for filename,capture in captures.items():
-                try:
-                    capture()
-                except Exception as error:
-                    case_data.note('evidence_capture_failed',artifact=filename,error_type=type(error).__name__,detail=str(error))
-            for index,w in enumerate(p.locator('.ds-window').all()):
-                try:
-                    w.screenshot(path=str(case_data.artifact_dir/f'app-{index}.png'),mask=[w.locator('input,textarea')],timeout=10000)
-                except Exception as error:
-                    case_data.note('evidence_capture_failed',artifact=f'app-{index}.png',error_type=type(error).__name__,detail=str(error))
-        close_context(context,case_data.api.rt)
+        try:
+            failed=any(getattr(request.node,'rep_'+phase,None) and getattr(request.node,'rep_'+phase).failed for phase in ('setup','call','teardown'))
+            if failed or not getattr(request.node,'rep_call',None):
+                def capture_windows():
+                    # Enumeration itself can fail after a browser disconnect.
+                    for index,w in enumerate(p.locator('.ds-window').all()):
+                        try:
+                            w.screenshot(path=str(case_data.artifact_dir/f'app-{index}.png'),mask=[w.locator('input,textarea')],timeout=10000)
+                        except Exception as error:
+                            case_data.note('evidence_capture_failed',artifact=f'app-{index}.png',error_type=type(error).__name__,detail=str(error))
+                # Each capture is independent; evidence failures must preserve the original error.
+                captures={
+                    'browser-diagnostics.json': lambda: (case_data.artifact_dir/'browser-diagnostics.json').write_text(
+                        case_data.api.rt.settings.redactor.clean(json.dumps({'browser_connected':browser.is_connected(),'page_closed':p.is_closed(),
+                            'events':ui_events,'pending_requests':list(pending.values())},ensure_ascii=False,indent=2)),encoding='utf-8'),
+                    'startup-desktop.txt': lambda: (case_data.artifact_dir/'startup-desktop.txt').write_text(
+                        case_data.api.rt.settings.redactor.clean(p.locator('body').aria_snapshot(timeout=10000)),encoding='utf-8'),
+                    'failure.png': lambda: ui.screenshot(case_data.artifact_dir/'failure.png'),
+                    'ui.txt': lambda: (case_data.artifact_dir/'ui.txt').write_text(
+                        case_data.api.rt.settings.redactor.clean('\n'.join(x.aria_snapshot(timeout=10000) for x in p.locator('.ds-window').all())
+                        +'\nDIALOGS\n'+'\n'.join(x.aria_snapshot(timeout=10000) for x in p.get_by_role('dialog').all())),encoding='utf-8'),
+                    'app-windows': capture_windows,
+                }
+                for filename,capture in captures.items():
+                    try:
+                        capture()
+                    except Exception as error:
+                        case_data.note('evidence_capture_failed',artifact=filename,error_type=type(error).__name__,detail=str(error))
+        finally:
+            try:
+                close_context(context,case_data.api.rt)
+            finally:
+                browser.remove_listener('disconnected',disconnected)

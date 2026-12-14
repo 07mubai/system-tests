@@ -3,6 +3,7 @@ Run with: .venv/Scripts/python.exe scripts/check_execution_lifecycle.py
 No platform accounts, network requests or business resources are used.
 """
 import json
+import importlib.util
 from pathlib import Path
 import subprocess
 import sys
@@ -53,6 +54,39 @@ class LifecycleChecks(unittest.TestCase):
         context.close.side_effect = Error("Unexpected protocol error")
         with self.assertRaisesRegex(Error, "Unexpected protocol"):
             close_context(context, runtime)
+
+    def test_folder_setup_keeps_primary_error_when_evidence_browser_is_closed(self):
+        spec = importlib.util.spec_from_file_location("folder_fixtures", Path(__file__).resolve().parents[1]/"tests/folder/conftest.py")
+        fixtures = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(fixtures)
+        with TemporaryDirectory() as directory:
+            browser, context, page, ui = Mock(), Mock(), Mock(), Mock()
+            browser.new_context.return_value = context
+            browser.is_connected.return_value = False
+            context.new_page.return_value = page
+            page.is_closed.return_value = True
+            primary = TimeoutError("Original folder setup timeout")
+            page.goto.side_effect = primary
+            closed = Error("Target page, context or browser has been closed")
+            page.locator.return_value.aria_snapshot.side_effect = closed
+            page.locator.return_value.all.side_effect = closed
+            ui.screenshot.side_effect = closed
+            context.close.side_effect = closed
+            runtime = SimpleNamespace(settings=SimpleNamespace(base_url="https://unused.invalid", redactor=Redactor()), event=Mock())
+            data = SimpleNamespace(api=SimpleNamespace(rt=runtime), artifact_dir=Path(directory), note=Mock())
+            request = SimpleNamespace(node=SimpleNamespace())
+            with patch.object(fixtures, "FolderPage", return_value=ui):
+                fixture = fixtures.folder_ui.__wrapped__(browser, {"state":{}, "api":data.api}, data, request)
+                with self.assertRaises(TimeoutError) as caught:
+                    next(fixture)
+            self.assertIs(caught.exception, primary)
+            context.close.assert_called_once()
+            browser.remove_listener.assert_called_once()
+            captures = {call.kwargs.get("artifact") for call in data.note.call_args_list}
+            self.assertTrue({"startup-desktop.txt", "failure.png", "ui.txt", "app-windows"}.issubset(captures))
+            diagnostics = json.loads((Path(directory)/"browser-diagnostics.json").read_text())
+            self.assertFalse(diagnostics["browser_connected"])
+            self.assertTrue(diagnostics["page_closed"])
 
     def test_disconnect_hook_blocks_case_and_stops_following_cases(self):
         with TemporaryDirectory() as directory:

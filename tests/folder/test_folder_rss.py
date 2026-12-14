@@ -8,7 +8,7 @@ pytestmark=[pytest.mark.folder,pytest.mark.pre_release,pytest.mark.post_release,
 
 def create_rss(d,ui,require_articles=True):
     p=ui.page
-    ui.win.get_by_role('navigation',name='我的空间',exact=True).get_by_role('button',name='数据源',exact=True).click()
+    ui.win.get_by_role('complementary').get_by_role('button',name='数据源',exact=True).click()
     ui.win.get_by_role('tab',name='数据源广场').click()
     p.get_by_role('button',name='RSS',exact=True).locator('..').get_by_role('button',name='填写参数并创建').click()
     dialog=p.get_by_role('dialog').last
