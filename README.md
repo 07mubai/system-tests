@@ -1,6 +1,6 @@
 # Zleap 系统自动化测试
 
-使用 Python + pytest + Playwright，当前实现密码登录、会话、文件夹 APP 和消息 APP 自动化测试。2026-11-17 按用户要求移除所有验证码登录相关用例及收码依赖。手机号加密码登录继续执行；不再发送短信或邮件验证码，也不再通过 SSH 查找验证码。
+使用 Python + pytest + Playwright，当前实现密码登录、会话、文件夹 APP、消息 APP、系统设置和用户反馈 App 自动化测试。2026-11-17 按用户要求移除所有验证码登录相关用例及收码依赖。手机号加密码登录继续执行；不再发送短信或邮件验证码，也不再通过 SSH 查找验证码。
 
 ## 运行
 
@@ -78,6 +78,18 @@ cd C:\python\pytest-auto-sys
 
 单项可附加 --case-id MESSAGE-054；每次使用新的运行目录。覆盖边界见 docs/message-automation-coverage.md，实际结果见 docs/message-latest-acceptance.md。
 
+## 系统设置 APP
+
+8 条用例覆盖导航与角色可见性、系统配置四开关读写与成员 40300、通知应用开关、免打扰跨会话同步、快捷键改绑与恢复默认、默认应用改绑与还原、存储用量页与接口一致、纯色壁纸切换与还原。用例自带数据还原，失败截图自动脱敏。覆盖边界见 [系统设置自动化覆盖](docs/settings-automation-coverage.md)。
+
+```powershell
+cd C:\python\pytest-auto-sys
+.\.venv\Scripts\python.exe run_tests.py --module settings --stage pre_release --target-url https://os-beta.zleap.com/
+.\.venv\Scripts\python.exe run_tests.py --module settings --case-id SETTINGS-002
+```
+
+需要系统管理员权限的用例（SETTINGS-001/002）使用账号文件中的超级管理员；壁纸、快捷键、默认应用、存储用量、通知使用普通成员或游客账号。
+
 ## Bug 提交
 
 新 bug 的任务进度默认「开发中」；消息 App bug 默认负责人为邓祥柏。创建、查重、附件及回读核验步骤见 [Bug 提交执行流程](docs/task-cli-usage.md)。
@@ -94,3 +106,7 @@ cd C:\python\pytest-auto-sys
 新电脑克隆后，安装依赖、配置各环境专用账号，再执行测试。真实账号文件、`config/*.local.json`、虚拟环境、运行证据和历史任务回执均不上传。每轮执行产物留在本地 `runs/`，文档中的历史证据链接需要对应的本地运行目录。
 
 安装、首次配置、提交与推送步骤见 [版本管理与协作](docs/version-control.md)。
+
+## 用户反馈 App
+
+在 os-beta 执行 `run_tests.py --module feedback`，覆盖提交回执、图片预览、编辑、处置、评论、撤回、企业隔离和 `r/w/x` 权限组合。详见[账号配置与用例索引](docs/feedback-automation.md)。

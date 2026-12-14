@@ -32,7 +32,7 @@ def event_matches(events,name,cid,**wanted):
     return [e for e in events if e['event']==name and str(e['data'].get('conversation_id'))==str(cid) and all(str(e['data'].get(k))==str(v) for k,v in wanted.items())]
 
 def open_client(browser,entry,ledger):
-    ctx=browser.new_context(storage_state=entry['state'],locale='zh-CN',viewport={'width':1440,'height':960},service_workers='block')
+    ctx=browser.new_context(storage_state=entry['state'],locale='zh-CN',viewport={'width':1440,'height':960},service_workers='block',reduced_motion='reduce')
     page=ctx.new_page();page.set_default_timeout(10000);page.set_default_navigation_timeout(30000)
     page.on('response',entry['api'].rt.capture_response)
     events=watch_events(page)

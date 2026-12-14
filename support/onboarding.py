@@ -34,4 +34,17 @@ def install_tour_skipper(page, on_skip=None):
         page.get_by_role('dialog', name='从一份文件开始，让资料流动起来', exact=True),
         skip_folder_intro,
     )
+
+    def skip_agent_intro(dialog):
+        # The Messages first-run guide is a five-step modal with an explicit
+        # optional control; dismiss only that control, never a business dialog.
+        dialog.get_by_role('button', name='跳过引导', exact=True).click()
+        expect(dialog).not_to_be_visible(timeout=5000)
+        if on_skip:
+            on_skip('agent_intro_skip')
+
+    page.add_locator_handler(
+        page.get_by_role('dialog', name='认识你的第一支 AI 小队', exact=True),
+        skip_agent_intro,
+    )
     page._zleap_tour_skipper_installed = True
