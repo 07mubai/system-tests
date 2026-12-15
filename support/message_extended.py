@@ -38,7 +38,7 @@ def open_client(browser,entry,ledger):
     events=watch_events(page)
     ui=MessagePage(page,entry['api'],ledger)
     try:
-        page.goto(entry['api'].rt.settings.base_url,wait_until='domcontentloaded');ui.launch()
+        ui.open_desktop()
         return ctx,ui,events
     except Exception:
         ui.capture_startup('extra-client')

@@ -306,7 +306,8 @@ def test_disband_denies_history_and_recycles_space(pair,message_data):
 def test_settings_usage_periods_and_shortcuts(pair,message_data):
     a,b,g=pair;a.win.get_by_role('button',name='设置',exact=True).click()
     expect(a.page.get_by_role('tab',name='通用',exact=True)).to_be_visible()
-    a.page.get_by_role('tab',name='用量',exact=True).click()
+    # Usage statistics remain an API assertion; the current Settings UI has no Usage tab.
+    message_data.note('settings_usage_scope',ui_entry='removed',ranges=['24h','7d'])
     for period in ('24h','7d'):
         d=a.api.ok('GET',f'/llm-configs/usage/stats?range={period}')
         message_data.note('usage_statistics',period=period,response=d)

@@ -32,7 +32,7 @@ def message_data(request,message_accounts):
 
 @pytest.fixture
 def message_clients(browser,message_accounts,message_data,request):
-    clients=[];contexts=[]
+    clients=[];contexts=[];setup_failed=False
     def disconnected(*_):
         message_data.note('browser_disconnected',nodeid=request.node.nodeid)
     browser.on('disconnected',disconnected)
@@ -44,11 +44,13 @@ def message_clients(browser,message_accounts,message_data,request):
             p.on('crash',lambda page:message_data.note('page_crashed',url=page.url))
             p.on('close',lambda page:message_data.note('page_closed',url=page.url,browser_connected=browser.is_connected()))
             ui=MessagePage(p,account['api'],message_data);clients.append(ui)
-            p.goto(account['api'].rt.settings.base_url,wait_until='domcontentloaded')
-            ui.launch()
+            ui.open_desktop()
         yield clients
+    except Exception:
+        setup_failed=True
+        raise
     finally:
-        failed=any(getattr(request.node,'rep_'+phase,None) and (getattr(request.node,'rep_'+phase).failed or (getattr(request.node,'rep_'+phase).skipped and '[BLOCKED]' in str(getattr(request.node,'rep_'+phase).longrepr))) for phase in ('setup','call'))
+        failed=setup_failed or any(getattr(request.node,'rep_'+phase,None) and (getattr(request.node,'rep_'+phase).failed or (getattr(request.node,'rep_'+phase).skipped and '[BLOCKED]' in str(getattr(request.node,'rep_'+phase).longrepr))) for phase in ('setup','call'))
         if failed:
             for i,ui in enumerate(clients):
                 try:
@@ -155,7 +157,7 @@ def message_role_accounts(browser,runtime,settings,message_accounts):
         ctx=browser.new_context(locale='zh-CN',viewport={'width':1440,'height':960},service_workers='block',reduced_motion='reduce')
         try:
             page=ctx.new_page();page.on('response',runtime.capture_response)
-            lp=LoginPage(page,runtime).open();auth=lp.assert_login(lp.password_login(account),account)
+            lp=LoginPage(page,runtime).open();auth=lp.assert_login(lp.password_login(account),account,open_app=False)
             user=auth['user']
             entry={'account':account,'name':user.get('nickname') or user.get('name') or account.username,'user':user,'api':MessageAPI(runtime,auth['access_token']),'state':ctx.storage_state()}
             if kind=='admin':assert user.get('admin_flag'),'[PRECONDITION] Supplied role is not superadmin'

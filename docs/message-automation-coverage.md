@@ -53,7 +53,7 @@
 |MESSAGE-043|待办与 AI 工具执行|`test_agent.py:82` `test_agent_creates_real_personal_todo_and_delete`|Agent 实际创建个人待办、核对并删除。|
 |MESSAGE-044|动态与消息分享|`test_integrations.py:12` `test_share_text_to_private_dynamic_like_comment_delete`|消息分享为私密动态、另一账号隔离、点赞/评论/删除。|
 |MESSAGE-045|会议入口与纪要联动|`test_workflows.py:130` `test_meeting_invite_listener_transcript_end_and_minutes`|UI 会议邀请、旁听、结束、纪要；确定性转写素材由主持人 API 提交，未覆盖麦克风/ASR准确率。结束后的会议历史记录允许留存，活动会议必须结束。 **2026-11-24全量：本轮业务断言通过，但会议21结束后的历史记录缺少支持的删除契约，teardown失败，整体计失败。**|
-|MESSAGE-046|设置、快捷键与外观|`test_conversations.py:242` `test_settings_usage_periods_and_shortcuts`|用量时间区间、设置/快捷键入口；主题/全部快捷键未覆盖。|
+|MESSAGE-046|设置、快捷键与外观|`test_conversations.py:242` `test_settings_usage_periods_and_shortcuts`|设置/快捷键 UI 入口；用量 24h/7d 仅接口校验（新版设置已移除用量标签）；主题/全部快捷键未覆盖。|
 |MESSAGE-047|添加到便签与便签应用|`test_workflows.py:99` `test_copy_message_to_sticky_note_open_and_reopen`|消息添加到便签、编辑及重开，实际记录核验。|
 |MESSAGE-048|会话鉴权、隔离与错误契约|`test_conversations.py:253` `test_nonmember_and_invalid_input_contracts`|非成员、非法输入真实错误契约；跨租户/超管矩阵未覆盖。|
 |MESSAGE-054|Agent 读取非空文件夹生成 HTML 报告|`test_agent.py` `test_agent_reads_nonempty_folder_saves_and_reopens_html_report`|超级助手读取非空双文件，按复杂看板提示词汇总并生成 HTML，核对实际文件、有效 HTML 内容及源数据。按用户最新约定，实际生成有效 HTML 文件即通过；消息预览、Canvas 样式与交互不作为当前自动化通过门槛。早期50319与链接不可点击记录见历史验收报告。|

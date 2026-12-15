@@ -57,12 +57,26 @@ class MessagePage:
     def editor(self):return self.main.get_by_role('textbox').last
     def launch(self):
         entry=self.page.get_by_role('button',name='消息',exact=True)
-        expect(entry).to_be_visible(timeout=30000)
+        expect(entry).to_be_visible(timeout=60000)
         # Dock clicks toggle an already visible window into the minimized state.
-        if not self.win.is_visible():
+        if not self.win.is_visible() or 'shadow-widget' in (self.win.get_attribute('class') or '').split():
+            # A visible background window still needs a normal Dock click to focus it.
             entry.click(timeout=30000)
         expect(self.win).to_be_visible(timeout=30000)
         return self
+    def open_desktop(self):
+        started=time.monotonic()
+        try:
+            # The desktop can mount before DOMContentLoaded; wait for actual Dock/window readiness below.
+            response=self.page.goto(self.api.rt.settings.base_url,wait_until='commit')
+        except Exception as error:
+            self.data.note('desktop_navigation',status='failed',error=type(error).__name__,
+                           elapsed_seconds=round(time.monotonic()-started,3),url=self.page.url)
+            raise
+        self.data.note('desktop_navigation',status='committed',wait_until='commit',http_status=response.status if response else None,
+                       elapsed_seconds=round(time.monotonic()-started,3),url=self.page.url)
+        return self.launch()
+
     def capture_startup(self,label):
         """Capture the desktop even when no application window has mounted."""
         try:
@@ -97,8 +111,18 @@ class MessagePage:
     def open(self,conv):
         self.navigate('消息')
         self.search(conv['name'])
-        self.win.locator(f'[data-conv-id="{conv["id"]}"]').click()
-        expect(self.editor).to_be_visible(timeout=15000)
+        row=self.win.locator(f'[data-conv-id="{conv["id"]}"]')
+        row.click()
+        expect(row).to_have_class(re.compile(r'bg-msg-conv-active-bg'),timeout=15000)
+        if conv.get('conversation_source')=='project_group':
+            # Project entries now default to the personal project assistant.
+            # Open Discussion before sending a message to the shared project group.
+            discussion=self.win.get_by_role('tablist',name='项目视图',exact=True).get_by_role('tab',name='讨论',exact=True)
+            discussion.click()
+            expect(discussion).to_have_attribute('aria-selected','true')
+            expect(self.win.get_by_role('textbox',name=re.compile(r'^在 .+ 频道发言，@ 成员$'))).to_be_visible(timeout=15000)
+        else:
+            expect(self.editor).to_be_visible(timeout=15000)
         self.data.note('ui_conversation_opened',conversation_id=str(conv['id']))
         return self
     def send(self,conv,text):
@@ -119,7 +143,7 @@ class MessagePage:
                     try:payload=response.json().get('data') or {}
                     except Exception:continue
                     if isinstance(payload,dict) and payload.get('content')==text and payload.get('message_id'):
-                        data=payload;break
+                        data=require_success(result(response),'UI send message');break
                 if data:break
                 self.page.wait_for_timeout(200)
         finally:

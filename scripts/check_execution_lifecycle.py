@@ -88,6 +88,70 @@ class LifecycleChecks(unittest.TestCase):
             self.assertFalse(diagnostics["browser_connected"])
             self.assertTrue(diagnostics["page_closed"])
 
+    def test_message_setup_captures_failure_before_setup_report_exists(self):
+        spec = importlib.util.spec_from_file_location("message_fixtures", Path(__file__).resolve().parents[1]/"tests/message/conftest.py")
+        fixtures = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(fixtures)
+        with TemporaryDirectory() as directory:
+            browser, context, page, ui = Mock(), Mock(), Mock(), Mock()
+            browser.new_context.return_value = context
+            context.new_page.return_value = page
+            page.locator.return_value.all.return_value = []
+            page.get_by_role.return_value.all.return_value = []
+            primary = TimeoutError("Original message desktop navigation timeout")
+            ui.open_desktop.side_effect = primary
+            ui.page = page
+            runtime = SimpleNamespace(settings=SimpleNamespace(redactor=Redactor()), event=Mock(), capture_response=Mock())
+            api = SimpleNamespace(rt=runtime)
+            ui.api = api
+            data = SimpleNamespace(api=api, artifact_dir=Path(directory), note=Mock())
+            # During fixture setup pytest has not created rep_setup yet.
+            request = SimpleNamespace(node=SimpleNamespace(nodeid="offline-message"))
+            account = {"state": {}, "api": api, "account": SimpleNamespace(username="offline")}
+            with patch.object(fixtures, "MessagePage", return_value=ui):
+                fixture = fixtures.message_clients.__wrapped__(browser, [account], data, request)
+                with self.assertRaises(TimeoutError) as caught:
+                    next(fixture)
+            self.assertIs(caught.exception, primary)
+            ui.capture_startup.assert_called_once_with("ui-0")
+            self.assertTrue((Path(directory)/"ui-0.txt").exists())
+            context.close.assert_called_once()
+            browser.remove_listener.assert_called_once()
+
+    def test_message_send_ignores_previous_submission_response(self):
+        from support.message import MessagePage
+        ui = object.__new__(MessagePage)
+        ui.page, ui.data = Mock(), Mock()
+        expected = {"message_id": "new-id", "content": "Current submission"}
+        ui.api = SimpleNamespace(one=Mock(return_value=expected))
+        listeners = []
+        ui.page.on.side_effect = lambda event, callback: listeners.append(callback)
+        def response(message):
+            item = Mock(url="https://offline.invalid/api/v1/conversations/123/messages", status=200)
+            item.request.method = "POST"
+            item.json.return_value = {"code": 0, "data": message}
+            return item
+        current = response(expected)
+        stale = response({"message_id": "old-id", "content": "Previous submission"})
+        def submit(key):
+            # The earlier request finishes last; arrival order cannot identify this send.
+            for item in (current, stale):
+                for callback in listeners:
+                    callback(item)
+        ui.editor.press.side_effect = submit
+        with patch("support.message.expect"):
+            actual = ui.send({"id": "123"}, expected["content"])
+        self.assertEqual(actual, expected)
+        ui.api.one.assert_called_once_with("123", expected["content"], message_id="new-id")
+        ui.page.remove_listener.assert_called_once_with("response", listeners[0])
+        # A matching message body must still have a successful business envelope.
+        listeners.clear()
+        ui.api.one.reset_mock()
+        current.json.return_value = {"code": 50319, "data": expected}
+        with patch("support.message.expect"), self.assertRaisesRegex(AssertionError, "business_code=50319"):
+            ui.send({"id": "123"}, expected["content"])
+        ui.api.one.assert_not_called()
+
     def test_disconnect_hook_blocks_case_and_stops_following_cases(self):
         with TemporaryDirectory() as directory:
             old_state = system_hooks.STATE.copy()

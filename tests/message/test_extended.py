@@ -112,8 +112,8 @@ def test_user_profile_opens_and_reuses_single(message_clients,message_accounts,m
     ui=message_clients[0];uid=message_accounts[1]['account'].user_id
     conv,created=own_single(ui,message_data,uid)
     tip=profile(ui,message_accounts[1]['name']);tip.get_by_role('button',name='发消息',exact=True).click()
-    expect(ui.editor).to_be_visible()
-    expect(ui.win.locator(f'[data-conv-id="{conv["id"]}"]')).to_have_class(re.compile(r'bg-msg-conv-active-bg'))
+    expect(ui.win.locator(f'[data-conv-id="{conv["id"]}"]')).to_have_class(re.compile(r'bg-msg-conv-active-bg'),timeout=15000)
+    expect(ui.editor).to_be_visible(timeout=15000)
     again=ui.api.ok('POST','/conversations',{'conversation_type':'single','member_type':'user','member_id':str(uid)})
     assert str(conv['id'])==str(again['id']),'[BUSINESS] Profile single created duplicate conversation'
     if created:
@@ -132,7 +132,7 @@ def test_same_account_other_device_read_event(browser,pair,message_accounts,mess
         text='多端阅读 '+g['name'];m=b.send(g,text)
         wait(a,lambda:int(a.api.conversation(g['id']).get('unread_count') or 0)>0,'Unread not incremented')
         # Capture unread badge on a device that remains on another conversation.
-        search=watcher.win.get_by_role('textbox',name='搜索会话',exact=True);search.fill(g['name'])
+        watcher.search(g['name'])
         row=watcher.win.locator(f'[data-conv-id="{g["id"]}"]')
         badge=row.locator('.ant-badge-count')
         expect(badge).to_have_attribute('title','1',timeout=15000)

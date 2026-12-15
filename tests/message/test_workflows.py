@@ -174,12 +174,25 @@ def test_project_member_sync_and_project_group_chat(message_clients,message_acco
     assert len(matches)==1,'[BUSINESS] Project must create one associated conversation'
     c=matches[0];assert c.get('space_id')
     a.open(c);b.open(c)
-    text='项目群双端联动 '+message_data.name;a.send(c,text);expect(b.main).to_contain_text(text,timeout=15000)
+    text='项目群双端联动 '+message_data.name
+    composer=a.win.get_by_role('textbox',name=re.compile(r'^在 .+ 频道发言，@ 成员$'))
+    composer.fill(text)
+    sent=response(a,'POST',f'/conversations/{c["id"]}/messages',
+                  lambda:a.win.get_by_role('button',name='发布',exact=True).click())
+    assert sent.get('content')==text and sent.get('message_id'),'[CONTRACT] Published channel post lost its content or ID'
+    for client in (a,b):
+        post=client.win.locator(f'article[data-post-id="{sent["message_id"]}"]')
+        expect(post).to_contain_text(text,timeout=15000)
+        assert client.api.one(c['id'],text,message_id=sent['message_id'])['content']==text
+    expect(composer).to_have_value('')
     cmembers=rows(a.api.ok('GET',f'/conversations/{c["id"]}/members'))
     assert any(str(m['member_id'])==str(message_accounts[1]['account'].user_id) for m in cmembers)
-    a.panel('群设置')
-    expect(a.win.get_by_role('button',name='解散群聊',exact=True)).to_have_count(0)
-    expect(a.win.get_by_role('button',name='退出群聊',exact=True)).to_have_count(0)
+    a.win.get_by_role('button',name='更多操作',exact=True).click()
+    menu=a.page.get_by_role('menu')
+    expect(menu).to_be_visible()
+    expect(menu.get_by_role('menuitem',name='解散群聊',exact=True)).to_have_count(0)
+    expect(menu.get_by_role('menuitem',name='退出群聊',exact=True)).to_have_count(0)
+    a.page.keyboard.press('Escape')
     message_data.note('project_group_verified',project=project,conversation=c,members=members,conversation_members=cmembers)
 
 
@@ -215,6 +228,15 @@ def test_automation_task_create_edit_disable_delete(message_clients,message_data
     ui.navigate('自动化')
     search=ui.win.get_by_role('textbox',name='搜索任务名称或 ID',exact=True)
     expect(search).to_be_visible(timeout=30000)
+    def show_all_tasks():
+        # Entering/reloading the board may select Completed, which hides pending tasks.
+        status=ui.win.get_by_role('radiogroup',name='任务状态',exact=True)
+        status.get_by_text('全部',exact=True).click()
+        expect(status.get_by_role('radio',name='全部',exact=True)).to_be_checked()
+        recurrence=ui.win.get_by_role('radiogroup',name='执行方式',exact=True)
+        recurrence.get_by_text('全部',exact=True).click()
+        expect(recurrence.get_by_role('radio',name='全部',exact=True)).to_be_checked()
+    show_all_tasks()
     ui.win.get_by_role('button',name='新建任务',exact=True).click()
     form=ui.page.get_by_role('complementary').filter(has=ui.page.get_by_role('heading',name='新建任务',exact=True))
     expect(form).to_be_visible()
@@ -227,7 +249,7 @@ def test_automation_task_create_edit_disable_delete(message_clients,message_data
         dropdown=ui.page.locator('.ant-select-dropdown:visible')
         dropdown.get_by_text(value,exact=True).click()
     choose(form,'输出空间',d.name)
-    choose(form,'执行 Agent',agent['agent_name'])
+    choose(form,re.compile(r'^执行 Agent(?:（可选）)?$'),agent['agent_name'])
     choose(form,'可读数据空间',d.name)
     form.get_by_role('textbox',name='任务名称',exact=True).click()
     form.get_by_text('每周',exact=True).click()
@@ -246,7 +268,7 @@ def test_automation_task_create_edit_disable_delete(message_clients,message_data
     # Close the automatic detail drawer before searching the board.
     heading=ui.win.get_by_role('heading',name=name,exact=True)
     expect(heading).to_be_visible(timeout=20000)
-    ui.page.get_by_role('complementary').filter(has=ui.page.get_by_role('heading',name=name,exact=True)).get_by_role('button',name='关闭',exact=True).click()
+    ui.page.get_by_role('complementary').filter(has=ui.page.get_by_role('heading',name=name,exact=True)).get_by_role('button',name=re.compile(r'^(关闭|返回列表)$')).click()
     search.fill(task_id)
     entry=ui.win.get_by_role('button').filter(has_text=name)
     expect(entry).to_have_count(1,timeout=20000);entry.click()
@@ -260,26 +282,27 @@ def test_automation_task_create_edit_disable_delete(message_clients,message_data
     edit.get_by_role('textbox',name='任务名称',exact=True).fill(renamed)
     response(ui,'PUT',f'/tasks/{task_id}',lambda:edit.get_by_role('button',name=re.compile(r'^保\s*存(?:修改)?$')).click())
     assert ui.api.ok('GET',f'/tasks/{task_id}')['task_name']==renamed
-    ui.win.get_by_role('button',name=re.compile(r'^(停用|禁用)任务$')).click()
+    ui.win.get_by_role('button',name=re.compile(r'^(?:停\s*用|禁\s*用)(?:任务)?$')).click()
     confirm=ui.page.get_by_role('dialog').last
-    response(ui,'POST',f'/tasks/{task_id}/disable',lambda:confirm.get_by_role('button',name=re.compile(r'^(停用|禁用)任务$')).click())
+    response(ui,'POST',f'/tasks/{task_id}/disable',lambda:confirm.get_by_role('button',name=re.compile(r'^(?:停\s*用|禁\s*用)(?:任务)?$')).click())
     assert ui.api.ok('GET',f'/tasks/{task_id}')['entity_status']=='disabled'
-    ui.page.reload(wait_until='domcontentloaded');ui.launch();ui.navigate('自动化')
+    ui.page.reload(wait_until='commit');ui.launch();ui.navigate('自动化')
     heading=ui.win.get_by_role('heading',name=renamed,exact=True)
     drawer=ui.page.get_by_role('complementary').filter(has=ui.page.get_by_role('heading',name=renamed,exact=True))
-    if drawer.is_visible():drawer.get_by_role('button',name='关闭',exact=True).click()
+    if drawer.is_visible():drawer.get_by_role('button',name=re.compile(r'^(关闭|返回列表)$')).click()
+    show_all_tasks()
     ui.win.get_by_role('textbox',name='搜索任务名称或 ID',exact=True).fill(task_id)
     entry=ui.win.get_by_role('button').filter(has_text=renamed)
     expect(entry).to_have_count(1,timeout=20000);entry.click()
     expect(ui.win.get_by_role('heading',name=renamed,exact=True)).to_be_visible()
-    expect(ui.win.get_by_role('button',name='启用任务',exact=True)).to_be_visible()
+    expect(ui.win.get_by_role('button',name=re.compile(r'^启\s*用(?:任务)?$'))).to_be_visible()
     # Disabling the schedule preserves the already-created instance; cancel it before deletion.
-    cancel=ui.win.get_by_role('button',name='取消本次执行',exact=True)
+    cancel=ui.win.get_by_role('button',name=re.compile(r'^取\s*消(?:本次执行)?$'))
     if cancel.is_visible():
         cancel.click()
         confirm=ui.page.get_by_role('dialog').last
-        response(ui,'POST',f'/tasks/{task_id}/cancel',lambda:confirm.get_by_role('button',name='取消本次执行',exact=True).click())
-    delete=ui.win.get_by_role('button',name='删除任务',exact=True)
+        response(ui,'POST',f'/tasks/{task_id}/cancel',lambda:confirm.get_by_role('button',name=re.compile(r'^取\s*消(?:本次执行)?$')).click())
+    delete=ui.win.get_by_role('button',name=re.compile(r'^删\s*除(?:任务)?$'))
     expect(delete).to_be_enabled(timeout=30000)
     delete.click()
     confirm=ui.page.get_by_role('dialog').last
