@@ -57,10 +57,10 @@ def test_password_is_not_trimmed(login, account):
 def test_password_mask_and_toggle(login):
     login.password.fill("synthetic-only")
     expect(login.password).to_have_attribute("type", "password")
-    login.page.get_by_role("button", name="显示密码", exact=True).click()
+    login.password_panel.get_by_role("button", name="显示密码", exact=True).click()
     expect(login.password).to_have_attribute("type", "text")
     expect(login.password).to_have_value("synthetic-only")
-    login.page.get_by_role("button", name="隐藏密码", exact=True).click()
+    login.password_panel.get_by_role("button", name="隐藏密码", exact=True).click()
     expect(login.password).to_have_attribute("type", "password")
 
 @pytest.mark.case("AUTH-007")
@@ -70,20 +70,25 @@ def test_enter_submits_login(login, account):
 @pytest.mark.case("AUTH-008")
 @pytest.mark.fault_injection
 def test_pending_request_prevents_duplicate_submission(login):
-    """Hold the browser route; verify pending UI before releasing a simulated business error."""
-    hits = []
+    """Park the request in the browser, verify the pending UI blocks resubmission, then release a simulated error."""
+    held = []
+    # The handler only parks the request. Playwright's sync API must not be called
+    # from inside a route callback: doing so leaves the request unresolved and the
+    # simulated failure never reaches the page.
+    def park(route):
+        held.append(route)
+    login.page.route("**" + PASSWORD_PATH, park)
     login.contact.fill("qa-pending-only")
     login.password.fill("synthetic-only")
-    def pending(route):
-        hits.append(1)
-        expect(login.submit).to_be_disabled()
-        login.page.locator("form").evaluate("form => {form.requestSubmit(); form.requestSubmit();}")
-        route.fulfill(status=200, content_type="application/json",
-                      body=json.dumps({"code": 40000, "message": "QA simulated login failure", "data": None}))
-    login.page.route("**" + PASSWORD_PATH, pending)
     login.submit.click()
-    expect(login.page.get_by_text("QA simulated login failure", exact=True)).to_be_visible()
-    expect(login.submit).to_be_enabled()
+    expect(login.submit).to_be_disabled()
+    expect(login.submit).to_have_text("正在登录…")
+    assert held, "Pending form did not issue the login request"
+    login.form.evaluate("form => {form.requestSubmit(); form.requestSubmit();}")
     login.page.evaluate("() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))")
-    assert len(hits) == 1, "Pending form generated duplicate requests"
+    assert len(held) == 1, "Pending form generated duplicate requests"
+    held[0].fulfill(status=200, content_type="application/json",
+                    body=json.dumps({"code": 40000, "message": "QA simulated login failure", "data": None}))
+    expect(login.alert.last).to_have_text("QA simulated login failure")
+    expect(login.submit).to_be_enabled()
     login.assert_unauthenticated()

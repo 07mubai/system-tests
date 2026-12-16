@@ -126,7 +126,7 @@ def test_network_and_business_failures_are_recoverable(login, failure, runtime):
     login.password.fill('synthetic-only')
     button = login.submit
     button.click()
-    expect(login.page.locator('.ant-message-error').last).to_be_visible()
+    expect(login.alert.last).to_be_visible()
     expect(button).to_be_enabled()
     assert len(hits) == 1, 'Operation retried unexpectedly'
     login.assert_unauthenticated()

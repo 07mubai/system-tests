@@ -132,6 +132,21 @@ class Settings:
             raise ValueError("feedback_account_aliases must refer to distinct accounts")
         for a in self.accounts:
             self.redactor.add(a.contact, a.password, a.phone)
+        self.verification_contacts = self._verification_contacts()
+
+    def _verification_contacts(self):
+        """Contacts used only by the verification-code sending cases."""
+        raw = self.options.get("verification_contacts") or {}
+        if not isinstance(raw, dict) or set(raw) - {"phone", "email"}:
+            raise ValueError("verification_contacts must map phone/email to contacts")
+        contacts = {}
+        for kind, value in raw.items():
+            if not isinstance(value, str) or not value.strip():
+                raise ValueError("verification_contacts entries must be nonempty strings")
+            contacts[kind] = value.strip()
+        for value in contacts.values():
+            self.redactor.add(value)
+        return contacts
 
     @staticmethod
     def _account(row):
