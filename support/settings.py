@@ -133,9 +133,39 @@ class Settings:
         for a in self.accounts:
             self.redactor.add(a.contact, a.password, a.phone)
         self.verification_contacts = self._verification_contacts()
+        self.code_sources = self._code_sources()
+
+    def _code_sources(self):
+        """Optional sources for reading a delivered verification code (never logged or committed)."""
+        raw = self.options.get("verification_code_sources") or {}
+        if not isinstance(raw, dict) or set(raw) - {"phone", "email"}:
+            raise ValueError("verification_code_sources must map phone/email to source objects")
+        sources = {}
+        for kind, entry in raw.items():
+            if not isinstance(entry, dict) or entry.get("mode") not in ("dev_code", "imap"):
+                raise ValueError("Each verification_code_sources entry needs mode: dev_code or imap")
+            if entry["mode"] == "dev_code":
+                sources[kind] = {"mode": "dev_code"}
+                continue
+            allowed = {"mode", "host", "port", "username", "password", "mailbox", "sender", "timeout_seconds"}
+            if set(entry) - allowed:
+                raise ValueError("verification_code_sources imap entries allow host, port, username, password, mailbox, sender, timeout_seconds")
+            source = {"mode": "imap", "port": 993, "mailbox": "INBOX", "sender": "", "timeout_seconds": 120}
+            source.update(entry)
+            for key in ("host", "username", "password"):
+                if not isinstance(source.get(key), str) or not source[key].strip():
+                    raise ValueError(f"verification_code_sources imap entry needs nonempty {key}")
+            if not isinstance(source["port"], int) or not 1 <= source["port"] <= 65535:
+                raise ValueError("verification_code_sources imap port must be an integer port")
+            source["timeout_seconds"] = float(source["timeout_seconds"])
+            if source["timeout_seconds"] <= 0:
+                raise ValueError("verification_code_sources imap timeout_seconds must be positive")
+            self.redactor.add(source["password"])
+            sources[kind] = source
+        return sources
 
     def _verification_contacts(self):
-        """Contacts used only by the verification-code sending cases."""
+        """Contacts used by the verification-code sending and login cases."""
         raw = self.options.get("verification_contacts") or {}
         if not isinstance(raw, dict) or set(raw) - {"phone", "email"}:
             raise ValueError("verification_contacts must map phone/email to contacts")

@@ -19,16 +19,29 @@ class Throttle:
             wait_until_time(self.attempts[0] + 62)
             return self.reserve()
         self.attempts.append(time.monotonic())
+    def wait_window_clear(self):
+        """Wait until the server's 60-second IP login window is over before a deliberate burst."""
+        if self.attempts:
+            wait_until_time(self.attempts[-1] + 62)
+        self.attempts.clear()
 
 class Runtime:
     def __init__(self, settings, request):
         self.settings = settings
         self.api = AuthAPI(request, settings.base_url, settings.redactor)
         self.throttle = Throttle()
+        # The server allows one code send per contact per 60 seconds; remember our own sends.
+        self._send_slots = {}
         self.sessions = []
         self.events = []
         self.cleanup = []
         self.case = "bootstrap"
+    def mark_code_sent(self, contact):
+        self._send_slots[contact.lower()] = time.monotonic()
+    def wait_send_slot(self, contact):
+        last = self._send_slots.get(contact.lower())
+        if last is not None and time.monotonic() - last < 62:
+            wait_until_time(last + 62)
     def event(self, kind, **details):
         self.events.append({"time": datetime.now(timezone.utc).isoformat(), "case": self.case, "kind": kind, **details})
     def remember(self, data):

@@ -297,9 +297,10 @@ def pytest_sessionfinish(session, exitstatus):
         "collected_executions": len(STATE["collected"]), "reported_executions": len(rows),
         "browser": session.config.getoption("browser"),
         "active_case_ids": list(ACTIVE_CASES), "excluded_case_ids": list(EXCLUDED_CASES),
-        "verification_code_login": "sending_in_scope; verification-code login rejected_by_user",
+        "verification_code_login": "in_scope; requires delivered code from dev_code or configured IMAP mailbox, otherwise blocked",
         "verification_contacts_configured": sorted(STATE["settings"].verification_contacts),
-        "excluded_branches": {"AUTH-013~018": "verification-code login, resend, expiry and lockout"},
+        "verification_code_sources_configured": {k: v["mode"] for k, v in sorted(STATE["settings"].code_sources.items())},
+        "excluded_branches": {},
         "contact_send_rate_limit_seconds": 60,
         "gate_scope": "selected_cases" if session.config.getoption("case_id") else "login_module",
         "configured_password_identifiers": sorted(set("email" if "@" in a.contact else "phone" if a.contact.isdigit() else "administrator" for a in STATE["settings"].accounts)),
@@ -312,7 +313,8 @@ def pytest_sessionfinish(session, exitstatus):
              f"登录模块门禁：{summary['release_gate']}（{summary['gate_scope']}）", f"参数化执行结果：{counts}",
              "", "缺少前置条件的 pytest skipped 在本报告中记为 blocked，不计通过。",
              "验证码发送已纳入范围：AUTH-009 登录方式切换与凭证隔离，AUTH-010 手机号发码，AUTH-011 邮箱发码与 60 秒重发限流，AUTH-012 联系方式校验。"
-             "验证码登录本身（AUTH-013～018）仍按用户要求排除，不参与执行和门禁。",
+             "验证码登录（AUTH-013～018）也已纳入范围：手机号/邮箱验证码登录、错误验证码、空码与未发送验证码、连续 5 次输错锁定、60 秒重发与一次性使用。"
+             "验证码登录需要能读取投递的验证码（接口返回 dev_code，或本地 verification_code_sources 配置的 IMAP 邮箱）；真实短信通道无法读取验证码时，相关用例记为 blocked。",
              "", "| 范围 | 结果 | 执行数 |", "|---|---|---|"]
     lines += [f"| {r['case_id']} | {r['status']} | {r['executions']} |" for r in coverage]
     lines += ["", "## 未通过项", ""]

@@ -1,6 +1,6 @@
 # Zleap 系统自动化测试
 
-使用 Python + pytest + Playwright，当前实现密码登录、验证码发送、会话、文件夹 APP、消息 APP、系统设置和用户反馈 App 自动化测试。2026-12-16 起随登录页改版恢复验证码发送用例（手机号与邮箱各发一次，使用本地配置的专用联系方式）；验证码登录本身仍不在范围，不通过 SSH 或日志取码。
+使用 Python + pytest + Playwright，当前实现密码登录、验证码发送、会话、文件夹 APP、消息 APP、系统设置和用户反馈 App 自动化测试。2026-12-16 起随登录页改版恢复验证码发送用例（手机号与邮箱各发一次，使用本地配置的专用联系方式）；2026-12-17 起补充验证码登录用例（AUTH-013～018），通过接口返回的 dev_code 或本地配置的 IMAP 邮箱读取验证码，不通过 SSH 或日志取码。
 
 ## 运行
 
@@ -27,16 +27,17 @@ cd C:\python\pytest-auto-sys
 .\.venv\Scripts\python.exe run_tests.py --module message --stage post_release --target-url https://beta.zexrtq.com/ --check-config
 ```
 
-普通密码登录标识可填手机号或邮箱。验证码发送用例读取本地 `config/settings.local.json` 的 `verification_contacts`（phone/email），未配置时记为 blocked。正式环境运行同时指定 `--stage post_release` 和本轮选择的 `--target-url`；同一地址切换模块只需改 `--module`。
+普通密码登录标识可填手机号或邮箱。验证码发送与验证码登录用例读取本地 `config/settings.local.json` 的 `verification_contacts`（phone/email），未配置时记为 blocked。验证码登录还需要能读取验证码：`verification_code_sources` 可按 phone/email 配置 `{"mode": "dev_code"}` 或 `{"mode": "imap", "host", "port", "username", "password", "mailbox"}`；真实短信通道无法读取验证码时手机号验证码登录记为 blocked。正式环境运行同时指定 `--stage post_release` 和本轮选择的 `--target-url`；同一地址切换模块只需改 `--module`。
 
 ## 当前范围
 
-保留 AUTH-001～012、AUTH-019～024，共 18 个范围编号；登录模块按当前账号配置展开为 25 个场景：密码登录 12 个、验证码发送 4 个、会话 9 个。其中 5 个带 fault_injection 标记，浏览器局部模拟用于验证错误处理；相关真实服务端检查在报告中说明。
+保留 AUTH-001～024 全部 24 个范围编号；登录模块按当前账号配置展开为 31 个场景：密码登录 12 个、验证码发送 4 个、验证码登录 6 个、会话 9 个。其中 5 个带 fault_injection 标记，浏览器局部模拟用于验证错误处理；相关真实服务端检查在报告中说明。
 
-已排除 AUTH-013～018（验证码登录、重发、过期与锁定）。已排除用例不参与门禁，不计为通过或阻塞。历史编号保持稳定，历史报告不改写。
+验证码登录（AUTH-013～018）覆盖手机号/邮箱验证码登录、错误验证码、空码与未发送验证码、连续 5 次输错锁定、60 秒重发与验证码一次性使用。取不到验证码时用例记为 blocked，不计通过。历史编号保持稳定，历史报告不改写。
 
 - `tests/auth/test_password_login.py`：密码成功、手机号加密码、空字段、错误密码、不存在账号、空白处理、显隐、Enter、防重。
 - `tests/auth/test_code_send.py`：登录方式切换与凭证隔离、手机号发码、邮箱发码与 60 秒重发限流、联系方式格式校验。
+- `tests/auth/test_code_login.py`：手机号/邮箱验证码登录、错误验证码、空码与未发送验证码、5 次输错锁定、重发覆盖与一次性使用。
 - `tests/auth/test_login_session.py`：刷新页面、新标签页、退出和撤销、匿名保护、账号切换、令牌轮换、刷新恢复、密码请求异常恢复。
 - `pages/login_page.py`：密码登录、文件夹打开及退出操作。
 - `support/`：配置、接口核验、密码请求节流、会话账本、清理及当前范围。

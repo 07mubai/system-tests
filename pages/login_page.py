@@ -5,6 +5,7 @@ from support.onboarding import install_tour_skipper
 
 PASSWORD_PATH = "/api/v1/auth/login/contact"
 SEND_CODE_PATH = "/api/v1/auth/send-code"
+CODE_LOGIN_PATH = "/api/v1/auth/login-or-register"
 
 
 class LoginPage:
@@ -73,6 +74,11 @@ class LoginPage:
     def code_submit(self):
         return self.code_panel.locator("button.auth-form__submit")
 
+    @property
+    def code_alert(self):
+        """Inline failure text of the code form (send or login failure)."""
+        return self.code_panel.locator("[role=alert]")
+
     def open(self):
         self.page.goto(self.runtime.settings.base_url, wait_until="domcontentloaded")
         expect(self.contact).to_be_visible(timeout=30000)
@@ -110,13 +116,63 @@ class LoginPage:
     def send_code(self, contact):
         """Send a verification code from the code tab; the send also consumes the per-IP login budget."""
         self.switch_to_code()
+        self.runtime.wait_send_slot(contact)
         self.code_contact.fill(contact)
         expect(self.send_code_button).to_be_enabled()
         self.runtime.throttle.reserve()
         with self.page.expect_response(lambda r: r.url.endswith(SEND_CODE_PATH) and r.request.method == "POST") as pending:
             self.send_code_button.click()
         self.last_send_request = pending.value.request.post_data_json
+        self.runtime.mark_code_sent(contact)
         return result(pending.value)
+
+    def submit_code_login(self, contact, code, enter=False):
+        """Fill the code tab and submit it; returns the login-or-register response."""
+        self.switch_to_code()
+        self.code_contact.fill(contact)
+        self.code_input.fill(code)
+        expect(self.code_submit).to_be_enabled()
+        self.runtime.throttle.reserve()
+        with self.page.expect_response(lambda r: r.url.endswith(CODE_LOGIN_PATH) and r.request.method == "POST") as pending:
+            if enter:
+                self.code_input.press("Enter")
+            else:
+                self.code_submit.click()
+        self.last_code_login_request = pending.value.request.post_data_json
+        return result(pending.value)
+
+    def assert_code_login(self, res, contact, expected=None, open_app=True):
+        """Verify a verification-code (or login-or-register) session and its identity."""
+        data = require_success(res, "UI verification-code login")
+        self.last_login = data
+        assert isinstance(data, dict) and data.get("access_token") and data.get("refresh_token"), "Missing token pair"
+        is_new = data.get("is_new_user") is True
+        if expected is not None:
+            assert is_new == expected, f"is_new_user was {data.get('is_new_user')}, expected {expected}"
+        user = data.get("user") or {}
+        self.runtime.remember(data)
+        self.runtime.settings.redactor.add(user.get("username"), user.get("nickname"), user.get("user_id"), user.get("home_space_id"))
+        assert user.get("user_id") and user.get("username"), "Code login returned an incomplete user"
+        assert user.get("must_change_password") is not True, "[PRECONDITION] code-login account requires password change"
+        me = require_success(self.runtime.api.me(data["access_token"]), "current identity")
+        assert str(me.get("user_id")) == str(user.get("user_id")), "Login user and /auth/me disagree"
+        assert me.get("username") == user.get("username"), "Identity changed after login"
+        expect(self.code_contact).to_have_count(0, timeout=30000)
+        self.runtime.event("identity_verified", kind="code_login", new_user=is_new, contact_masked=True)
+        if open_app:
+            self.open_builtin_app()
+        return data
+
+    def assert_code_login_rejected(self, res, message):
+        """The code-login request failed with a verification error and left no session."""
+        assert not res.ok, "Invalid verification code unexpectedly established a session"
+        assert res.code == 40003, f"Unexpected code-login rejection contract: {res}"
+        assert not isinstance(res.data, dict) or not res.data.get("access_token"), "Rejection returned credentials"
+        expect(self.code_alert.last).to_contain_text(message)
+        expect(self.code_submit).to_be_enabled()
+        cookies = self.page.context.cookies()
+        assert not any(c["name"] in ("zleap_access", "zleap_refresh") and c["value"] for c in cookies), "Rejected code login stored credentials"
+        require_denied(self.runtime.api.me())
 
     def assert_login(self, res, account, open_app=True):
         data = require_success(res, "UI login")
@@ -137,7 +193,8 @@ class LoginPage:
         return data
 
     def assert_unauthenticated(self):
-        expect(self.contact).to_be_visible()
+        # Either tab can be in front after a failed/ended session; the visible panel is what matters.
+        expect(self.page.locator("#auth-panel-password:not([hidden]) input, #auth-panel-code:not([hidden]) input").first).to_be_visible()
         cookies = self.page.context.cookies()
         assert not any(c["name"] in ("zleap_access", "zleap_refresh") and c["value"] for c in cookies), "Failed login stored a credential"
         require_denied(self.runtime.api.me())
