@@ -80,6 +80,11 @@ def monitor(d,submitted,ui):
     # Task management may be embedded in Message > Automation in current releases.
     win=p.locator('.ds-window').filter(has=p.get_by_role('textbox',name='搜索任务名称或 ID',exact=True))
     expect(win).to_be_visible(timeout=20000)
+    for label in ('任务状态','执行方式'):
+        group=win.get_by_role('radiogroup',name=label,exact=True)
+        if group.count():
+            group.get_by_text('全部',exact=True).click()
+            expect(group.get_by_role('radio',name='全部',exact=True)).to_be_checked()
     first=outcomes[0];task=first['task'];name=task.get('task_name') or task.get('name') or task.get('title')
     assert name,'Task response contains no display name'
     # Current task cards omit the ID; search by its unique ID and verify the detail ID.
@@ -88,7 +93,7 @@ def monitor(d,submitted,ui):
     if win.get_by_role('listbox',name='任务',exact=True).count():
         options=win.get_by_role('listbox',name='任务',exact=True).get_by_role('option')
     else:
-        options=win.get_by_role('button').filter(has_text=name)
+        options=win.get_by_role('button',name='查看任务：'+name,exact=True)
     expect(options).to_have_count(1,timeout=20000)
     options.click(timeout=30000)
     d.note('task_details_opened',snapshot=win.aria_snapshot())

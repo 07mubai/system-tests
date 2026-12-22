@@ -101,7 +101,7 @@ def folder_ui(browser,folder_session,case_data,request):
         ui.win.get_by_role('complementary').get_by_role('button',name='我的文件',exact=True).click(timeout=30000)
         ui.current_space_id=folder_session['home']
         ui.reload()
-        search=ui.win.get_by_role('textbox',name='搜索空间内容',exact=True)
+        search=ui.search_box
         # Search the dedicated root so virtualized home grids need not render every historical fixture.
         search.fill(case_data.name)
         expect(ui.card(case_data.name)).to_be_visible(timeout=30000)

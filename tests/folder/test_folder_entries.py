@@ -12,7 +12,7 @@ pytestmark=[pytest.mark.folder,pytest.mark.pre_release,pytest.mark.post_release,
 @pytest.mark.case('FOLDER-015')
 def test_default_open_app_persist_and_restore(case_data,folder_ui):
     d=case_data;ui=folder_ui;p=ui.page
-    prepared=[ensure_open_handler(d,key,'txt') for key in ('gridcraft','wordcraft')]
+    ensure_open_handler(d,'wordcraft','txt')
     path='/apps/file-defaults?match_type=extension&match_value=txt&role=open'
     original=d.api.ok('GET',path)
     d.upload('preference.txt',b'Default app regression');ui.reload()
@@ -29,8 +29,10 @@ def test_default_open_app_persist_and_restore(case_data,folder_ui):
     assert candidates, '[ENVIRONMENT] No registered TXT open handlers for this account; Application selector is absent'
     ordered=sorted(candidates,key=lambda h:(-int(h.get('priority') or 0),h['app_name'],h['handler_id']))
     effective=original or ordered[0]
-    target=next(h for h in prepared if (str(h['app_id']),h['handler_id']) !=
-                (str(effective['app_id']),effective['handler_id']))
+    alternatives=[h for h in ordered if (str(h['app_id']),h['handler_id']) !=
+                  (str(effective['app_id']),effective['handler_id'])]
+    assert alternatives, '[PRECONDITION] Default-app switching requires two registered TXT open handlers'
+    target=alternatives[0]
     d.note('default_app_switch_target',original=original,effective=effective,target=target)
     changed=False
     try:
@@ -94,10 +96,10 @@ def test_receiver_shared_entry(case_data,folder_ui,other_api,browser,runtime):
         expect(receiver.win).to_be_visible(timeout=30000)
         receiver.win.get_by_role('button',name='与我共享',exact=True).click(timeout=30000)
         # Shared grids are virtualized; search renders the target even after historical fixtures fill the first screen.
-        receiver.win.get_by_role('textbox',name='搜索空间内容',exact=True).fill(d.name)
+        receiver.search_box.fill(d.name)
         expect(receiver.card(d.name)).to_be_visible(timeout=30000)
         receiver.enter(d.name)
-        receiver.win.get_by_role('textbox',name='搜索空间内容',exact=True).fill('')
+        receiver.search_box.fill('')
         expect(receiver.card(name)).to_be_visible();d.note('receiver_shared_ui',visible=True)
     except Exception:
         try:

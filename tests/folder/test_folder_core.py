@@ -135,7 +135,7 @@ def test_tags_normalize_deduplicate_remove(case_data,folder_ui):
 @pytest.mark.case('FOLDER-017')
 def test_search_name_views_and_reload(case_data,folder_ui):
     d=case_data;d.upload('needle独有.md');d.upload('其它.md');ui=folder_ui;ui.reload()
-    search=ui.win.get_by_role('textbox',name='搜索空间内容');search.fill('needle独有')
+    search=ui.search_box;search.fill('needle独有')
     expect(ui.card('needle独有.md')).to_be_visible();expect(ui.card('其它.md')).to_have_count(0)
     search.fill('');expect(ui.card('其它.md')).to_be_visible()
     radios=ui.win.get_by_role('radiogroup',name='视图模式').get_by_role('radio');radios.nth(1).locator('..').click();expect(radios.nth(1)).to_be_checked();radios.nth(0).locator('..').click();expect(ui.card('needle独有.md')).to_be_visible()

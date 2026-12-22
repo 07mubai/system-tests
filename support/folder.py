@@ -59,6 +59,9 @@ class FolderPage:
         install_tour_skipper(page,on_tour_skipped)
     @property
     def win(self):return self.page.locator('.ds-window[data-app-id="space"]').last
+    @property
+    def search_box(self):
+        return self.win.get_by_role('textbox',name=re.compile(r'^搜索(?:文件|空间)内容$'))
     def card(self,name):return self.win.get_by_role('main').get_by_role('button').filter(has=self.page.get_by_title(name,exact=True)).first
     def enter(self,name):
         card=self.card(name)
