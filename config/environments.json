@@ -1,4 +1,5 @@
 {
-  "pre_release": "https://os-beta.zleap.com/",
+  "pre_release": "https://os-dev.zleap.com/",
+  "legacy_pre_release": "https://os-beta.zleap.com/",
   "production_choices": ["https://beta.zexrtq.com/", "https://os.zleap.com/"]
 }

@@ -8,7 +8,7 @@ import pytest
 from playwright.sync_api import expect, Error as PlaywrightError
 from support.execution import is_closed_error, stop_reason, execution_fields
 from pages.login_page import LoginPage
-from support.settings import Settings, ROOT
+from support.settings import Settings, ROOT, load_environments
 from support.runtime import Runtime
 from support.scope import ACTIVE_CASES, EXCLUDED_CASES
 from support.folder_scope import ACTIVE_CASES as ACTIVE_FOLDER_CASES
@@ -21,7 +21,7 @@ STATE = {"results": [], "runtime": None, "settings": None, "run_dir": None, "col
 
 def pytest_addoption(parser):
     g = parser.getgroup("zleap-system")
-    g.addoption("--target-url", default="https://os-beta.zleap.com/", dest="target_url")
+    g.addoption("--target-url", default=load_environments()["pre_release"], dest="target_url")
     g.addoption("--stage", choices=["pre_release", "post_release"], default="pre_release")
     g.addoption("--production-selected", action="store_true", default=False, dest="production_selected")
     g.addoption("--run-dir", default=None)

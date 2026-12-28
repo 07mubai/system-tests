@@ -3,7 +3,6 @@
 在仓库根目录执行。依赖安装和浏览器准备沿用仓库 README。
 
 ```powershell
-$env:ZLEAP_CREDENTIALS_FILE = 'C:\test\系统测试账号.txt'
 .\.venv\Scripts\python.exe run_tests.py --module feedback --collect-only
 .\.venv\Scripts\python.exe run_tests.py --module feedback
 .\.venv\Scripts\python.exe run_tests.py --module feedback --case-id FBK-010 --case-id FBK-011
@@ -11,7 +10,7 @@ $env:ZLEAP_CREDENTIALS_FILE = 'C:\test\系统测试账号.txt'
 
 如默认 Chromium 环境出现启动台或动画等待问题，可在命令后加 `--browser-channel chrome`，使用已安装的 Google Chrome。
 
-旧版账号表也可放在仓库根目录，由默认配置读取。使用 URL 专属配置时，在 `config/settings.local.json` 的 os-beta 配置段填写 `accounts` 和 `feedback_account_aliases`。后者按下表将角色映射到 `accounts` 中的账号 `alias`。原测试账号表可按角色说明自动匹配。超管也可从该环境的 `permission_cleanup_account` 取得。
+在 `config/settings.local.json` 的 `.6` URL 配置段指定专用 `credentials_file`，或配置 `accounts` 和 `feedback_account_aliases`。后者按下表将角色映射到 `accounts` 中的账号 `alias`。原测试账号表可按角色说明自动匹配。超管也可从该环境的 `permission_cleanup_account` 取得。
 
 | 角色键 | 测试身份 |
 |---|---|

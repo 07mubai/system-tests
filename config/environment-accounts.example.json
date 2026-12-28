@@ -1,5 +1,10 @@
 {
   "environment_profiles": {
+    "https://os-dev.zleap.com/": {
+      "stage": "pre_release",
+      "enterprise_scope": "multiple",
+      "accounts": []
+    },
     "https://os-beta.zleap.com/": {
       "stage": "pre_release",
       "credentials_file": "系统测试账号.txt"

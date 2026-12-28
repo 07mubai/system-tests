@@ -4,7 +4,7 @@
 
 ## 运行
 
-默认目标是测试环境 https://os-beta.zleap.com/，Chromium 无头执行：
+默认目标是 `.6` 测试环境 https://os-dev.zleap.com/，Chromium 无头执行：
 
 ```powershell
 cd C:\python\pytest-auto-sys
@@ -17,7 +17,7 @@ cd C:\python\pytest-auto-sys
 
 ## 账号配置
 
-按目标地址分别填写本地 `config/settings.local.json` 的 `environment_profiles`。三个环境的配置栏已创建：测试环境继续读取原来的 `系统测试账号.txt`；两个正式环境各自在对应 URL 下填写 `accounts` 的 contact、password。账号和超管配置按地址隔离，不自动复用其他环境账号。本地配置和原账号文件均在忽略列表中。
+按目标地址分别填写本地 `config/settings.local.json` 的 `environment_profiles`。为 `.6` 的 URL 配置 `credentials_file`（该环境专用账号表）或 `accounts`；原 os-beta 测试环境可显式选用，保留独立账号。两个正式环境各自在对应 URL 下填写 `accounts` 的 contact、password。账号和超管配置按地址隔离，不自动复用其他环境账号。本地配置和原账号文件均在忽略列表中。
 
 填写示例、普通成员/游客/超管角色及执行命令见 [按环境配置账号](docs/environment-accounts.md)。参考空模板为 `config/environment-accounts.example.json`。`alias` 使用内部代号，`role` 用于角色选择，实际身份由登录返回核验。
 
@@ -27,7 +27,7 @@ cd C:\python\pytest-auto-sys
 .\.venv\Scripts\python.exe run_tests.py --module message --stage post_release --target-url https://beta.zexrtq.com/ --check-config
 ```
 
-普通密码登录标识可填手机号或邮箱。验证码发送与验证码登录用例读取本地 `config/settings.local.json` 的 `verification_contacts`（phone/email），未配置时记为 blocked。验证码登录还需要能读取验证码：`verification_code_sources` 可按 phone/email 配置 `{"mode": "dev_code"}` 或 `{"mode": "imap", "host", "port", "username", "password", "mailbox"}`；真实短信通道无法读取验证码时手机号验证码登录记为 blocked。正式环境运行同时指定 `--stage post_release` 和本轮选择的 `--target-url`；同一地址切换模块只需改 `--module`。
+普通密码登录标识可填手机号或邮箱。验证码发送与验证码登录用例读取本地 `config/settings.local.json` 中目标 URL 的 `verification_contacts`（phone/email），未配置时记为 blocked。验证码登录还需要能读取验证码：`verification_code_sources` 可按 phone/email 配置 `{"mode": "dev_code"}` 或 `{"mode": "imap", "host", "port", "username", "password", "mailbox"}`；真实短信通道无法读取验证码时手机号验证码登录记为 blocked。正式环境运行同时指定 `--stage post_release` 和本轮选择的 `--target-url`；同一地址切换模块只需改 `--module`。
 
 ## 当前范围
 
@@ -86,7 +86,7 @@ cd C:\python\pytest-auto-sys
 
 ```powershell
 cd C:\python\pytest-auto-sys
-.\.venv\Scripts\python.exe run_tests.py --module settings --stage pre_release --target-url https://os-beta.zleap.com/
+.\.venv\Scripts\python.exe run_tests.py --module settings --stage pre_release --target-url https://os-dev.zleap.com/
 .\.venv\Scripts\python.exe run_tests.py --module settings --case-id SETTINGS-002
 ```
 
@@ -111,4 +111,4 @@ cd C:\python\pytest-auto-sys
 
 ## 用户反馈 App
 
-在 os-beta 执行 `run_tests.py --module feedback`，覆盖提交回执、图片预览、编辑、处置、评论、撤回、企业隔离和 `r/w/x` 权限组合。详见[账号配置与用例索引](docs/feedback-automation.md)。
+在默认测试环境 `.6` 执行 `run_tests.py --module feedback`，覆盖提交回执、图片预览、编辑、处置、评论、撤回、企业隔离和 `r/w/x` 权限组合。详见[账号配置与用例索引](docs/feedback-automation.md)。

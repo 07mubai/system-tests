@@ -7,7 +7,7 @@ import subprocess
 import sys
 from datetime import datetime
 from types import SimpleNamespace
-from support.settings import Settings
+from support.settings import Settings, load_environments
 from support.browser_setup import ensure_browser
 
 ROOT = Path(__file__).resolve().parent
@@ -56,9 +56,10 @@ def main():
         p.error("用户反馈模块只支持发版前测试环境")
     if a.stage == "post_release" and not a.target_url:
         p.error("正式环境每轮必须通过 --target-url 明确选择，不能复用上次选择")
-    options = {"target_url": a.target_url or "https://os-beta.zleap.com/", "stage": a.stage,
-               "production_selected": a.stage == "post_release"}
     try:
+        target_url = a.target_url or load_environments()["pre_release"]
+        options = {"target_url": target_url, "stage": a.stage,
+                   "production_selected": a.stage == "post_release"}
         settings = Settings(SimpleNamespace(getoption=lambda name: options[name]))
     except (ValueError, OSError) as error:
         print("CONFIG_ERROR:", str(error), flush=True)
@@ -82,7 +83,7 @@ def main():
         p.error("Run directory already exists; choose a new run name to preserve evidence")
     directory.mkdir(parents=True)
     command = [sys.executable, "-m", "pytest", "tests/" + a.module, "--browser", "chromium", "--stage", a.stage,
-               "--module", a.module, "--target-url", a.target_url or "https://os-beta.zleap.com/", "--run-dir", str(directory),
+               "--module", a.module, "--target-url", target_url, "--run-dir", str(directory),
                "--html", str(directory / "report.html"), "--self-contained-html", "-v"]
     if a.collect_only:command.append("--collect-only")
     if a.headed:command.append("--headed")

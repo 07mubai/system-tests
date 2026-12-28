@@ -6,7 +6,7 @@ Python 3.12, pytest and Playwright system tests for Zleap. Use the project `.ven
 
 ## Test execution and evidence
 
-- Test environment: https://os-beta.zleap.com/ (pre_release).
+- Test environment: https://os-dev.zleap.com/ (default pre_release). The old os-beta target is opt-in and retains its own accounts.
 - Before running post_release tests, the human must select the production target for that run.
 - Read credentials only from ignored local configuration. Never print or commit passwords, tokens, cookies, SSH details or browser authentication state.
 - Clean up registered data for successful tests. Preserve failed reproduction data; audit records and meeting history may remain.

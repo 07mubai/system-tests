@@ -10,6 +10,10 @@ from support.feedback_scope import ROLE_LABELS
 
 ROOT = Path(__file__).resolve().parents[1]
 
+def load_environments():
+    return json.loads((ROOT / "config/environments.json").read_text(encoding="utf-8"))
+
+
 @dataclass(repr=False)
 class Account:
     alias: str
@@ -76,9 +80,10 @@ class Settings:
             defaults.update(json.loads(local.read_text(encoding="utf-8-sig")))
         self.base_url = normalize_target_url(config.getoption("target_url"))
         self.stage = config.getoption("stage")
-        environments = json.loads((ROOT / "config/environments.json").read_text(encoding="utf-8"))
-        test_url = normalize_target_url(environments["pre_release"])
-        known_stages = {test_url: "pre_release"}
+        environments = load_environments()
+        legacy_test_url = normalize_target_url(environments["legacy_pre_release"])
+        known_stages = {normalize_target_url(environments[key]): "pre_release"
+                        for key in ("pre_release", "legacy_pre_release")}
         known_stages.update({normalize_target_url(url): "post_release"
                              for url in environments["production_choices"]})
         profiles = {}
@@ -102,14 +107,15 @@ class Settings:
         # Legacy global identities belong only to the original test environment.
         # A selected profile owns all identity settings, including privileged cleanup.
         identity_keys = ("accounts", "folder_account_aliases", "permission_cleanup_account", "credentials_file",
-                         "feedback_account_aliases")
-        if self.profile_selected or self.base_url != test_url:
+                         "feedback_account_aliases", "organization_account_aliases",
+                         "verification_contacts", "verification_code_sources")
+        if self.profile_selected or self.base_url != legacy_test_url:
             for key in identity_keys:
                 self.options.pop(key, None)
         if self.profile_selected:
             self.options.update(profiles[self.base_url])
         self.credentials_file = self.options.get("credentials_file")
-        if not self.profile_selected and self.base_url == test_url:
+        if not self.profile_selected and self.base_url == legacy_test_url:
             self.credentials_file = os.environ.get("ZLEAP_CREDENTIALS_FILE", self.credentials_file)
         self.enterprise_scope = profiles.get(self.base_url, {}).get("enterprise_scope", "multiple")
         if self.enterprise_scope not in ("single", "multiple"):

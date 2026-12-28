@@ -4,11 +4,12 @@
 
 ## 你需要填写的文件
 
-用 VS Code 打开 `C:\python\pytest-auto-sys\config\settings.local.json`。三个环境的配置栏已经创建：
+打开仓库的 `config/settings.local.json`，按 URL 添加或更新对应配置栏：
 
 | 目标地址 | stage | 当前账号来源 |
 | --- | --- | --- |
-| https://os-beta.zleap.com/ | pre_release | 原项目根目录的 `系统测试账号.txt`，继续沿用 |
+| https://os-dev.zleap.com/ | pre_release（默认） | 该 URL 配置的 `.6` 专用 `credentials_file` 或 `accounts` |
+| https://os-beta.zleap.com/ | pre_release（须显式指定） | 保留原 os-beta 账号配置 |
 | https://beta.zexrtq.com/ | post_release | 该地址下面的 `accounts`，填写空白的 contact、password |
 | https://os.zleap.com/ | post_release | 该地址下面的 `accounts`，填写空白的 contact、password |
 
@@ -94,7 +95,7 @@
 
 ## 验证码发送测试联系方式
 
-验证码发送用例读取本地 `config/settings.local.json` 的 `verification_contacts`，与账号密码分开配置、互不复用：
+在本地 `config/settings.local.json` 的目标 URL 配置下添加 `verification_contacts`，与账号密码分开配置。顶层的旧配置只在没有 URL 配置的原 os-beta 兼容模式下读取：
 
 ```json
 {
@@ -107,7 +108,7 @@
 
 同一联系方式服务端限制 60 秒内只允许发送 1 次；验证码发送用例每个联系方式每轮只发一次，未配置的联系方式记为 blocked。手机号走真实短信通道，邮箱走 SMTP 通道。
 
-验证码登录用例发送后需要读取投递的验证码。接口在 mock/开发通道返回 dev_code 时直接使用；真实通道不返回 dev_code 时，可在同一本地文件中补充可选取码来源：
+验证码登录用例发送后需要读取投递的验证码。接口在 mock/开发通道返回 dev_code 时直接使用；真实通道不返回 dev_code 时，可在同一目标 URL 配置下补充可选取码来源：
 
 ```json
 {
@@ -144,7 +145,7 @@ cd C:\python\pytest-auto-sys
 测试环境：
 
 ```powershell
-.\.venv\Scripts\python.exe run_tests.py --module message --stage pre_release --target-url https://os-beta.zleap.com/
+.\.venv\Scripts\python.exe run_tests.py --module message --stage pre_release --target-url https://os-dev.zleap.com/
 ```
 
 正式环境一，必须在本轮明确选定地址：
@@ -163,8 +164,8 @@ cd C:\python\pytest-auto-sys
 
 ## 扩展其他地址和兼容旧文件
 
-要新增环境，在 `environment_profiles` 中增加一个以完整站点根地址为键的对象，指定 `stage` 和该环境 `accounts`。原有三个地址的阶段不能互换；已知正式地址不能作为 pre_release 使用。地址匹配忽略根地址末尾斜杠、主机名大小写及 HTTP(S) 默认端口，不接受路径、查询参数或内嵌账号密码。
+要新增环境，在 `environment_profiles` 中增加一个以完整站点根地址为键的对象，指定 `stage` 和该环境 `accounts`。已知地址的阶段不能互换；已知正式地址不能作为 pre_release 使用。地址匹配忽略根地址末尾斜杠、主机名大小写及 HTTP(S) 默认端口，不接受路径、查询参数或内嵌账号密码。
 
-也可以给某地址配置独立 `credentials_file`，使用原 `系统测试账号.txt` 的手机号表格和统一密码格式；不要将多个环境账号混在同一份旧格式文本中。显式 URL 配置优先，`ZLEAP_CREDENTIALS_FILE` 只影响没有 URL 配置的原测试环境兼容模式。原顶层 accounts、超管、别名和文本文件配置不再自动用于其他地址。
+也可以给某地址配置独立 `credentials_file`，使用原 `系统测试账号.txt` 的手机号表格和统一密码格式；不要将多个环境账号混在同一份旧格式文本中。显式 URL 配置优先，`ZLEAP_CREDENTIALS_FILE` 仅影响没有 URL 配置的原 os-beta 兼容模式，不影响 `.6`。原顶层 accounts、超管、别名和文本文件配置不再自动用于其他地址。
 
 切换环境前，目标环境本身需要具备用例要求的应用、超级助手、计算节点、知识库等条件。此次改动和离线检查未在正式环境执行任何业务测试。

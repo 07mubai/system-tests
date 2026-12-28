@@ -11,6 +11,7 @@ from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from support.settings import Settings, normalize_target_url
 
+DEV = "https://os-dev.zleap.com"
 TEST = "https://os-beta.zleap.com"
 PROD = "https://beta.zexrtq.com"
 OTHER = "https://os.zleap.com"
@@ -27,7 +28,8 @@ class EnvironmentAccountChecks(unittest.TestCase):
         self.root = Path(self.temp.name)
         (self.root / "config").mkdir()
         self.write("settings.example.json", {"credentials_file": "legacy.txt", "accounts": []})
-        self.write("environments.json", {"pre_release": TEST + "/", "production_choices": [PROD + "/", OTHER + "/"]})
+        self.write("environments.json", {"pre_release": DEV + "/", "legacy_pre_release": TEST + "/",
+                                         "production_choices": [PROD + "/", OTHER + "/"]})
         self.root_patch = patch("support.settings.ROOT", self.root)
         self.root_patch.start()
         self.addCleanup(self.root_patch.stop)
@@ -99,6 +101,31 @@ class EnvironmentAccountChecks(unittest.TestCase):
         self.write("settings.local.json", {"accounts": [account("legacy")]})
         self.assertEqual(self.load().accounts[0].alias, "legacy")
         self.assertEqual(self.load(PROD, "post_release", True).accounts, [])
+
+    def test_new_default_requires_its_own_identity_profile(self):
+        data = self.profiles()
+        data.update({"accounts": [account("legacy")], "permission_cleanup_account": account("legacy-admin"),
+                     "organization_account_aliases": {"super": "legacy-admin"},
+                     "verification_contacts": {"email": "legacy@example.test"},
+                     "verification_code_sources": {"email": {"mode": "dev_code"}}})
+        os.environ["ZLEAP_CREDENTIALS_FILE"] = "legacy.txt"
+        self.write("settings.local.json", data)
+        config = self.load(DEV)
+        self.assertEqual(config.accounts, [])
+        self.assertIsNone(config.credentials_file)
+        self.assertNotIn("organization_account_aliases", config.options)
+        self.assertEqual(config.verification_contacts, {})
+        self.assertEqual(config.code_sources, {})
+        with self.assertRaises(ValueError):
+            config.permission_cleanup_account()
+
+        data["environment_profiles"][DEV + "/"] = {"stage": "pre_release", "accounts": [account("dev")],
+                                                    "permission_cleanup_account": account("dev-admin")}
+        self.write("settings.local.json", data)
+        self.assertEqual(self.load(DEV).accounts[0].alias, "dev")
+        self.assertEqual(self.load(DEV).permission_cleanup_account().alias, "dev-admin")
+        self.assertEqual(self.load(TEST).accounts[0].alias, "test")
+        self.assertEqual(self.load(PROD, "post_release", True).accounts[0].alias, "prod")
 
     def test_empty_profile_cannot_fall_back_to_global_accounts_or_admin(self):
         data = {"accounts": [account("legacy")], "permission_cleanup_account": account("legacy-admin"),
