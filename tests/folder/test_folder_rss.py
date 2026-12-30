@@ -125,7 +125,7 @@ def action(ui,cid,name,label):
         menu_button.click()
         ui.page.get_by_role('menuitem',name=label,exact=True).click()
     else:
-        names={'停用':r'^(?:停用|暂停)(?:更新|自动采集)?$','启用':r'^(?:启用|恢复|开始|开启)(?:更新|自动采集)?$'}
+        names={'停用':r'^(?:停用|禁用|暂停)(?:更新|自动采集)?$','启用':r'^(?:启用|恢复|开始|开启)(?:更新|自动采集)?$'}
         source.get_by_role('button',name=re.compile(names[label]) if label in names else label,exact=True).click()
 
 def wait_collection(d,ui,cid):
@@ -213,15 +213,15 @@ def test_rss_ui_disable_enable_delete_configuration(case_data,folder_ui):
         # New sources default to one-shot/manual updates (paused). Start from enabled.
         if d.api.ok('GET',f'/connector-configs/{cid}')['entity_status']=='disabled':
             action(ui,cid,name,'启用')
-            expect(card(ui,cid,name).get_by_role('button',name=re.compile(r'^暂停(?:更新|自动采集)?$'))).to_be_visible()
+            expect(card(ui,cid,name).get_by_role('button',name=re.compile(r'^(?:禁用|暂停)(?:更新|自动采集)?$'))).to_be_visible()
     action(ui,cid,name,'停用')
     if current_form:
-        expect(card(ui,cid,name).get_by_role('button',name=re.compile(r'^恢复(?:更新|自动采集)?$'))).to_be_visible()
+        expect(card(ui,cid,name).get_by_role('button',name=re.compile(r'^(?:启用|恢复(?:更新|自动采集)?)$'))).to_be_visible()
     else:expect(card(ui,cid,name).locator('[data-state]')).to_have_attribute('data-state','off')
     assert d.api.ok('GET',f'/connector-configs/{cid}')['entity_status']=='disabled'
     action(ui,cid,name,'启用')
     if current_form:
-        expect(card(ui,cid,name).get_by_role('button',name=re.compile(r'^暂停(?:更新|自动采集)?$'))).to_be_visible()
+        expect(card(ui,cid,name).get_by_role('button',name=re.compile(r'^(?:禁用|暂停)(?:更新|自动采集)?$'))).to_be_visible()
     else:expect(card(ui,cid,name).locator('[data-state]')).to_have_attribute('data-state','on')
     assert d.api.ok('GET',f'/connector-configs/{cid}')['entity_status']!='disabled'
     ui.screenshot(d.artifact_dir/'rss-resumed.png')
