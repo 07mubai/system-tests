@@ -240,8 +240,20 @@ class LoginPage:
 
     def logout(self, account):
         bar = self.page.get_by_role("banner", name="系统状态栏", exact=True)
-        # Last statusbar button is the account avatar in the observed deployment.
-        bar.get_by_role("button").last.click()
+        # Logout moved from the avatar popover (now a read-only user details dialog) to the
+        # top-left Zleap logo menu. The menu opens on right-click in the redesigned bar and on
+        # left-click in the build currently deployed on os-dev, so try right-click first.
+        logo = bar.get_by_role("button", name="Zleap", exact=True)
+        logout_item = self.page.get_by_role("menuitem", name="退出登录", exact=True)
+        logo.click(button="right")
+        gesture = "right_click"
+        try:
+            expect(logout_item).to_be_visible(timeout=3000)
+        except AssertionError:
+            logo.click()
+            gesture = "left_click"
+            expect(logout_item).to_be_visible()
+        self.runtime.event("logout_menu_opened", gesture=gesture)
         observed = []
         def forward_logout(route):
             # Read the real upstream body before the UI immediately reloads.
@@ -250,7 +262,7 @@ class LoginPage:
             route.fulfill(response=response)
         self.page.route("**/api/v1/auth/logout", forward_logout, times=1)
         with self.page.expect_response(lambda r: r.url.endswith("/api/v1/auth/logout") and r.request.method == "POST", timeout=30000):
-            self.page.get_by_role("button", name="退出登录", exact=True).click()
+            logout_item.click()
         expect(self.contact).to_be_visible(timeout=30000)
         assert len(observed) == 1, "UI did not issue current-session logout"
         require_success(observed[0], "current-session UI logout")
