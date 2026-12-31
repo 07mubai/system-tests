@@ -1,4 +1,5 @@
 """MESSAGE-040: verify super Agent CAD launch and dispatch to an owned custom Agent."""
+import re
 import time
 import pytest
 from playwright.sync_api import expect
@@ -19,8 +20,8 @@ def test_cad_installed_super_agent_opens_file(super_agent_chat,message_data):
     # Opening the same fixture directly proves runtime/handler availability.
     ui.page.get_by_role('button',name='文件夹',exact=True).click();fp=FolderPage(ui.page)
     fp.win.get_by_role('button',name='我的文件',exact=True).first.click();fp.reload()
-    fp.win.get_by_role('textbox',name='搜索空间内容',exact=True).fill(d.name);fp.enter(d.name)
-    fp.win.get_by_role('textbox',name='搜索空间内容',exact=True).fill('');fp.reload()
+    fp.win.get_by_role('textbox',name=re.compile(r'^搜索(?:文件|空间)内容$')).fill(d.name);fp.enter(d.name)
+    fp.win.get_by_role('textbox',name=re.compile(r'^搜索(?:文件|空间)内容$')).fill('');fp.reload()
     fp.menu(filename,'打开方式')
     ui.page.get_by_role('menuitem').filter(has_text='cadcraft').first.click()
     app,_=verify_open(ui,'cadcraft',filename,marker,'direct-runtime-control')

@@ -51,7 +51,7 @@ with sync_playwright() as pw:
   msg.get_by_role('button',name='关闭',exact=True).click()
   p.get_by_role('button',name='文件夹',exact=True).click();ui=FolderPage(p)
   ui.reload()
-  search=ui.win.get_by_role('textbox',name='搜索空间内容',exact=True);search.fill(d.name);expect(ui.card(d.name)).to_be_visible(timeout=30000)
+  search=ui.win.get_by_role('textbox',name=re.compile(r'^搜索(?:文件|空间)内容$'));search.fill(d.name);expect(ui.card(d.name)).to_be_visible(timeout=30000)
   ui.card(d.name).click(button='right');snap(p,'folder-menu',p.get_by_role('menu'))
   p.get_by_role('menuitem',name=re.compile('分享')).hover();snap(p,'folder-share-menu',p.get_by_role('menu').last)
   p.get_by_role('menuitem',name=re.compile('组')).last.click();snap(p,'share-dialog',p.get_by_role('dialog'))

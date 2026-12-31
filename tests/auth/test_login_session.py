@@ -4,7 +4,7 @@ import uuid
 from urllib.parse import urlsplit
 import pytest
 from playwright.sync_api import expect
-from pages.login_page import PASSWORD_PATH
+from pages.login_page import FILES_SEARCH_BOX, PASSWORD_PATH
 from support.auth_api import result, require_success, require_denied
 
 pytestmark = [pytest.mark.auth, pytest.mark.pre_release, pytest.mark.post_release, pytest.mark.serial]
@@ -44,7 +44,7 @@ def test_logout_revokes_session_and_syncs_tabs(login, account, new_login, runtim
 def test_anonymous_desktop_and_business_apis_are_protected(login, account, runtime):
     login.assert_unauthenticated()
     expect(login.page.get_by_role('navigation', name='应用 Dock', exact=True)).to_have_count(0)
-    expect(login.page.get_by_role('textbox', name='搜索空间内容')).to_have_count(0)
+    expect(login.page.get_by_role('textbox', name=FILES_SEARCH_BOX)).to_have_count(0)
     for path in ('/auth/me', '/spaces', '/productions', '/spaces/' + account.home_space_id + '/refs'):
         require_denied(runtime.api.call('GET', path))
     runtime.event('anonymous_access_denied', protected_routes=4)
@@ -56,7 +56,7 @@ def test_switch_accounts_resets_identity_and_space(login, account, second_accoun
     first_space_url = urlsplit(login.last_app_url).path
     assert account.home_space_id in first_space_url, 'Files did not load account A personal space'
     login.logout(account)
-    expect(login.page.get_by_test_id('window-layer').get_by_role('textbox', name='搜索空间内容')).to_have_count(0)
+    expect(login.page.get_by_test_id('window-layer').get_by_role('textbox', name=FILES_SEARCH_BOX)).to_have_count(0)
     login.assert_login(login.password_login(second_account), second_account)
     second_space_url = urlsplit(login.last_app_url).path
     assert second_account.home_space_id in second_space_url, 'Files retained another account space'

@@ -95,8 +95,8 @@ def test_simple_mode_agent_opens_office_file_and_reopens(super_agent_chat,messag
     # Reopen the same persisted artifact through Files, independently of Agent text.
     ui.page.get_by_role('button',name='文件夹',exact=True).click();fp=FolderPage(ui.page)
     fp.win.get_by_role('button',name='我的文件',exact=True).first.click();fp.reload()
-    fp.win.get_by_role('textbox',name='搜索空间内容',exact=True).fill(message_data.name);fp.enter(message_data.name)
-    fp.win.get_by_role('textbox',name='搜索空间内容',exact=True).fill('');fp.reload()
+    fp.win.get_by_role('textbox',name=re.compile(r'^搜索(?:文件|空间)内容$')).fill(message_data.name);fp.enter(message_data.name)
+    fp.win.get_by_role('textbox',name=re.compile(r'^搜索(?:文件|空间)内容$')).fill('');fp.reload()
     fp.menu(filename,'打开方式')
     ui.page.get_by_role('menuitem').filter(has_text=re.compile(app_key,re.I)).first.click()
     app,reopened_verified=verify_open(ui,app_key,filename,marker,'file-reopen')

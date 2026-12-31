@@ -6,6 +6,8 @@ from support.onboarding import install_tour_skipper
 PASSWORD_PATH = "/api/v1/auth/login/contact"
 SEND_CODE_PATH = "/api/v1/auth/send-code"
 CODE_LOGIN_PATH = "/api/v1/auth/login-or-register"
+# The Files app search box was renamed from 搜索空间内容 to 搜索文件内容; accept both labels.
+FILES_SEARCH_BOX = re.compile(r"^搜索(?:文件|空间)内容$")
 
 
 class LoginPage:
@@ -215,7 +217,7 @@ class LoginPage:
             require_success(result(pending.value), "protected Files APP request")
             self.last_app_url = pending.value.url
         expect(self.page.get_by_role("navigation", name="我的文件", exact=True)).to_be_visible()
-        expect(self.page.get_by_role("textbox", name="搜索空间内容")).to_be_visible()
+        expect(self.page.get_by_role("textbox", name=FILES_SEARCH_BOX)).to_be_visible()
         expect(self.page.get_by_test_id("app-load-failure")).to_have_count(0)
         expect(self.page.get_by_test_id("error-boundary-fallback")).to_have_count(0)
         self.runtime.event("builtin_app_verified", app="files")
